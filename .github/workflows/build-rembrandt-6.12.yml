@@ -55,10 +55,15 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Checkout CI repo
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      # NOTE: this repo uses SHA-256 object format (64-hex head_sha);
+      # actions/checkout's git fetch fails with
+      # "fatal: couldn't find remote ref <sha256>" (runs 1-2, 2026-12-27).
+      # Baseline build needs no files from this repo (manifest is cloned
+      # separately below), so skip checkout entirely.
+      # TODO(rembrandt): when board files in this repo are needed, fetch them
+      # via the GitHub contents/tarball API instead of git checkout.
+      - name: Skip checkout (SHA-256 repo)
+        run: echo "skipping checkout; baseline needs no repo files"
 
       - name: Free disk space
         run: |
