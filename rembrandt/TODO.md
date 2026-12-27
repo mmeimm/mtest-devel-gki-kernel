@@ -13,6 +13,13 @@ tc_*/fs1599 等 Transsion 目标，mtk_battery 还 ko_deps tc_common_class，
 config 关不掉。v2 已恢复三个 =m（TC_CLASS_SUPPORT/TC_CHARGER/
 SND_SOC_FS1599），只关 X6871 的 =y 功能开关；Transsion .ko 在 rembrandt
 无 DT 节点不会 bind，真正裁剪要 fork/patch allowlist（连同 ko_deps）。
+run #9（52103144201，rembrandt v2）Build 失败：关
+TRANSSION_DOZE_BRIGHTNESS_SUPPORT 后，无条件构建的
+panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
+-Werror=unused-variable（已跑到 5288/5358 actions，其余关掉的 =y 开关
+未见同类错误）。v3 不恢复该功能开关，改为 workflow 在 sync 后 patch
+注入：该变量加 `__maybe_unused` 并 grep 校验（patch 注入机制就此建立，
+后续板级 port 也走这条路，直到 fork 模块仓）。
 
 ## 适配清单（来自 ../notes/diff-table.md）
 
