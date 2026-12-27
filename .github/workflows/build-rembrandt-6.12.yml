@@ -6,8 +6,9 @@
 # 参考：https://github.com/ramabondanp/x6871-kernel-manifest/blob/main/docs/archive/6.12/BUILD-AND-FLASH.md
 #
 # 阶段目标：
-#   mode=x6871-baseline  先原样跑通 X6871 模块构建（预期 420 个 .ko），验证 CI 通道
-#   mode=rembrandt       TODO: 板级适配完成后启用（见 rembrandt/TODO.md）
+#   mode=x6871-baseline  先原样跑通 X6871 模块构建（run #7 成功：553 .ko/唯一名 420）
+#   mode=rembrandt       rembrandt.config 替代 X6871.config（v1，见 rembrandt/TODO.md；
+#                        板级驱动 port 未完成，产物仍不可刷机）
 name: Build rembrandt 6.12 modules
 
 on:
@@ -39,9 +40,10 @@ env:
   KVER: '6.12'
   REPO_REV: v2.74.1
   GIT_TERMINAL_PROMPT: '0'
-  # ---- rembrandt 适配入口（TODO，见 rembrandt/TODO.md）----
-  # 板级 config fragment，适配后应为 "entry_level_legacy.config rembrandt.config"
-  DEFCONFIG_OVERLAYS: 'entry_level_legacy.config X6871.config'
+  # ---- rembrandt 适配入口（见 rembrandt/TODO.md）----
+  # build.sh 原生支持 OVERLAYS 环境变量（钉版 manifest 已确认），
+  # config fragment 放在 kernel_device_modules-6.12/kernel/configs/。
+  # mode=rembrandt 时 Build 步骤注入 rembrandt.config 并切换 OVERLAYS。
   SUPPORT_PLATFORM: mt6895
   # rembrandt DTS 在模块树中的目标路径（TODO: cust.dtsi 重建后放入）
   REMBRANDT_DTS_PATH: 'kernel_device_modules-6.12/arch/arm64/boot/dts/mediatek/rembrandt.dts'
@@ -121,11 +123,30 @@ jobs:
           cd "$RUNNER_TEMP/ws"
           # build.sh 内部即归档文档的 Bazel 命令：
           #   //kernel_device_modules-6.12:mgk_64_k612_customer_modules_install.$VARIANT
-          #   DEFCONFIG_OVERLAYS="entry_level_legacy.config X6871.config"
-          # TODO(rembrandt): mode=rembrandt 时需 patch build.sh 的
-          # DEFCONFIG_OVERLAYS 为 $DEFCONFIG_OVERLAYS 并注入 rembrandt DTS/config
+          # OVERLAYS 环境变量由 build.sh 转成 DEFCONFIG_OVERLAYS（钉版已确认）。
           if [ "${{ inputs.mode }}" = "rembrandt" ]; then
-            echo "::warning::rembrandt 板级适配未完成，本次仍按 X6871 baseline 构建"
+            # 注入 rembrandt.config（与仓内 rembrandt/rembrandt.config 同步维护；
+            # SHA-256 仓无法 checkout，故在此内嵌写入模块树）
+            cat > kernel_device_modules-6.12/kernel/configs/rembrandt.config <<'EOF'
+          # SPDX-License-Identifier: GPL-2.0-only
+          # Redmi K60E (rembrandt, MT6895), applied after entry_level_legacy.config.
+          # v1: only stock-confirmed et7480; X6871-only Transsion items off.
+          CONFIG_USB_SWITCH_ET7480=y
+          # CONFIG_TC_CLASS_SUPPORT is not set
+          # CONFIG_TC_CHARGER is not set
+          # CONFIG_SND_SOC_FS1599 is not set
+          # CONFIG_TOUCHSCREEN_GOODIX_BRL_SPI is not set
+          # CONFIG_TRAN_FP_DRV_MODE_SPI is not set
+          # CONFIG_TRAN_HBM_NOTIFY_FINGERPRINT is not set
+          # CONFIG_TRANSSION_DOZE_BRIGHTNESS_SUPPORT is not set
+          # CONFIG_PXLW_IRIS is not set
+          # CONFIG_TRAN_FLASHLIGHT_TELE_SUPPORT is not set
+          # CONFIG_TRAN_SENSORHUB_SUPPORT is not set
+          # CONFIG_TRAN_ELLIPTIC_ULTRASOUND_PROXIMITY is not set
+          EOF
+            export OVERLAYS="entry_level_legacy.config rembrandt.config"
+            echo "rembrandt mode: OVERLAYS=$OVERLAYS"
+            cat kernel_device_modules-6.12/kernel/configs/rembrandt.config
           fi
           mkdir -p "$RUNNER_TEMP/tmp"
           TMPDIR="$RUNNER_TEMP/tmp" KVER="$KVER" \
@@ -160,6 +181,8 @@ jobs:
           first_ko=$(find "$RUNNER_TEMP/out/modules" -maxdepth 1 -name '*.ko' -print -quit)
           modinfo -F vermagic "$first_ko" || true
           (cd "$RUNNER_TEMP/out/modules" && sha256sum *.ko > ../modules.sha256)
+          (cd "$RUNNER_TEMP/out/modules" && ls *.ko | sort -u > ../ko-list.txt)
+          echo "unique ko names: $(wc -l < "$RUNNER_TEMP/out/ko-list.txt")"
 
       - name: KMI check (partial)
         run: |
@@ -182,7 +205,7 @@ jobs:
           # + AVB footer。当前仅打包 .ko tarball 供审计/手动 repack。
           cd "$RUNNER_TEMP/out"
           tar -czf "rembrandt-6.12-modules-${{ inputs.mode }}-${{ inputs.variant }}.tar.gz" \
-            modules modules.sha256 vermagic.txt
+            modules modules.sha256 vermagic.txt ko-list.txt
           ls -lh
 
       - name: Upload artifacts
