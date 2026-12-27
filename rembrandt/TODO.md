@@ -50,3 +50,15 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
 8. **HyperOS 4 兼容**：目标用户态为官改 HyperOS 4，HAL 私有 ioctl /
    SELinux 节点需逐项对照 stock 镜像（boot/vendor_boot/dtbo 已部分到手，
    vendor_dlkm/odm_dlkm/vbmeta 待补）。
+
+## run #10 结果（2026-12-27）
+- run 52109925972（rembrandt/user v3）completed success：
+  https://github.com/mmeimm/mtest-devel-gki-kernel/actions/runs/52109925972
+- Collect 553 个 .ko（ko-list 553 行），vermagic 全量一致
+  `6.12.92-android16-6-g7cc745542612-4k SMP preempt mod_unload modversions aarch64`。
+- artifact rembrandt-6.12-rembrandt-user-10（257,285,032 bytes，
+  https://github.com/mmeimm/mtest-devel-gki-kernel/actions/runs/52109925972/artifacts/17977489383 ，
+  2027-01-10 过期），内含 rembrandt-6.12-modules-rembrandt-user.tar.gz。
+- 原始 log：logs/run10/。已按要求发通知邮件到 carewfs@qq.com（该 run 一次）。
+- 仍不可刷机：板级驱动 port、cust.dtsi 重建、repack/AVB、KMI 全量、
+  HyperOS 4 HAL/SELinux 对照未完成；刷机前等 Tian 确认。
