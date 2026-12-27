@@ -136,13 +136,23 @@ jobs:
         id: collect
         run: |
           cd "$RUNNER_TEMP/ws"
-          install_dir=$(find out_bazel -type d \
-            -name "mgk_64_k612_customer_modules_install.${{ inputs.variant }}" | head -1)
+          # NOTE: find out_bazel 会先命中 sandbox_stash 下的空同名目录
+          # (run #4, 2026-12-27: Build 成功 420 .ko, Collect 抓空目录失败)。
+          # 真实产物在 bazel-bin 下 (build.log 的输出清单即此路径)。
+          install_dir="bazel-bin/kernel_device_modules-6.12/mgk_64_k612_customer_modules_install.${{ inputs.variant }}"
+          if [ ! -d "$install_dir" ]; then
+            install_dir=$(find out_bazel -type d -not -path '*sandbox*' \
+              -name "mgk_64_k612_customer_modules_install.${{ inputs.variant }}" | head -1)
+          fi
           echo "install_dir=$install_dir"
           test -n "$install_dir"
+          ls "$install_dir" | head -20
           mkdir -p "$RUNNER_TEMP/out/modules"
-          find "$install_dir" -name '*.ko' -exec cp -a {} "$RUNNER_TEMP/out/modules/" \;
+          # .ko 多为指向 bazel-out 的符号链接, 必须 -L 解引用, 否则 tar 里是断链
+          find -L "$install_dir" -name '*.ko' -exec cp -aL {} "$RUNNER_TEMP/out/modules/" \;
           count=$(ls "$RUNNER_TEMP/out/modules" | wc -l)
+          echo "collected ko_count=$count"
+          test "$count" -gt 0
           echo "ko_count=$count" >> "$GITHUB_OUTPUT"
           echo "### .ko count: $count (X6871 baseline 预期 420)" >> "$GITHUB_STEP_SUMMARY"
           # vermagic 抽查：应为 6.12.92-android16-6 KMI
