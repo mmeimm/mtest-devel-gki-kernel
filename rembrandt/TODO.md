@@ -1,7 +1,11 @@
 # rembrandt 板级适配 TODO（CI 入口预留）
 
-当前 workflow 的 `mode=rembrandt` 只是占位，实际仍按 X6871 baseline 构建。
-适配完成前不要把产物刷到 rembrandt。
+2026-12-27 更新：baseline run #7 成功（553 .ko/唯一名 420，vermagic
+6.12.92-android16-6，见 baseline-vs-stock.md）。`mode=rembrandt` 已落地
+v1：workflow 注入 rembrandt.config（仅 stock 确认的 et7480，X6871 专有
+Transsion 项全关）并以 OVERLAYS="entry_level_legacy.config rembrandt.config"
+构建（build.sh 原生支持 OVERLAYS，无需 patch/ fork 先行）。板级驱动 port
+（39 个 stock 独有 .ko）未完成前产物不可刷机。
 
 ## 适配清单（来自 ../notes/diff-table.md）
 
