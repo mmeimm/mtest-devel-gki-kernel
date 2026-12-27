@@ -142,11 +142,12 @@ jobs:
           install_dir="bazel-bin/kernel_device_modules-6.12/mgk_64_k612_customer_modules_install.${{ inputs.variant }}"
           if [ ! -d "$install_dir" ]; then
             install_dir=$(find out_bazel -type d -not -path '*sandbox*' \
-              -name "mgk_64_k612_customer_modules_install.${{ inputs.variant }}" | head -1)
+              -name "mgk_64_k612_customer_modules_install.${{ inputs.variant }}" -print -quit)
           fi
           echo "install_dir=$install_dir"
           test -n "$install_dir"
-          ls "$install_dir" | head -20
+          # NOTE: ls|head 在 pipefail 下 SIGPIPE 退出码 2 (run #6, 2026-12-27), 用 find -quit 式限量
+          find "$install_dir" -maxdepth 1 -name '*.ko' | sort | sed -n '1,20p' || true
           mkdir -p "$RUNNER_TEMP/out/modules"
           # .ko 多为指向 bazel-out 的符号链接, 必须 -L 解引用, 否则 tar 里是断链
           find -L "$install_dir" -name '*.ko' -exec cp -aL {} "$RUNNER_TEMP/out/modules/" \;
@@ -156,7 +157,8 @@ jobs:
           echo "ko_count=$count" >> "$GITHUB_OUTPUT"
           echo "### .ko count: $count (X6871 baseline 预期 420)" >> "$GITHUB_STEP_SUMMARY"
           # vermagic 抽查：应为 6.12.92-android16-6 KMI
-          modinfo -F vermagic "$(ls "$RUNNER_TEMP/out/modules"/*.ko | head -1)" || true
+          first_ko=$(find "$RUNNER_TEMP/out/modules" -maxdepth 1 -name '*.ko' -print -quit)
+          modinfo -F vermagic "$first_ko" || true
           (cd "$RUNNER_TEMP/out/modules" && sha256sum *.ko > ../modules.sha256)
 
       - name: KMI check (partial)
@@ -192,3 +194,4 @@ jobs:
             ${{ runner.temp }}/build.log
           if-no-files-found: error
           retention-days: 14
+
