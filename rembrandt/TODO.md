@@ -6,6 +6,13 @@ v1：workflow 注入 rembrandt.config（仅 stock 确认的 et7480，X6871 专�
 Transsion 项全关）并以 OVERLAYS="entry_level_legacy.config rembrandt.config"
 构建（build.sh 原生支持 OVERLAYS，无需 patch/ fork 先行）。板级驱动 port
 （39 个 stock 独有 .ko）未完成前产物不可刷机。
+run #8（52096908433，rembrandt v1）Build 失败：关 CONFIG_TC_CLASS_SUPPORT
+后 tc_common_class.h 的 static-inline stub 与 tc_common_class.c 重定义
+（8 处）。根源：kernel/kleaf/x6871_modules.bzl allowlist 无条件构建
+tc_*/fs1599 等 Transsion 目标，mtk_battery 还 ko_deps tc_common_class，
+config 关不掉。v2 已恢复三个 =m（TC_CLASS_SUPPORT/TC_CHARGER/
+SND_SOC_FS1599），只关 X6871 的 =y 功能开关；Transsion .ko 在 rembrandt
+无 DT 节点不会 bind，真正裁剪要 fork/patch allowlist（连同 ko_deps）。
 
 ## 适配清单（来自 ../notes/diff-table.md）
 
