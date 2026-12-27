@@ -130,11 +130,14 @@ jobs:
             cat > kernel_device_modules-6.12/kernel/configs/rembrandt.config <<'EOF'
           # SPDX-License-Identifier: GPL-2.0-only
           # Redmi K60E (rembrandt, MT6895), applied after entry_level_legacy.config.
-          # v1: only stock-confirmed et7480; X6871-only Transsion items off.
+          # v2: stock-confirmed et7480; X6871-only =y toggles off. The three
+          # =m below must stay: x6871_modules.bzl builds tc_*/fs1599
+          # unconditionally; TC_CLASS_SUPPORT off -> tc_common_class.h stubs
+          # collide with .c (run #8 redefinition). Prune via allowlist later.
           CONFIG_USB_SWITCH_ET7480=y
-          # CONFIG_TC_CLASS_SUPPORT is not set
-          # CONFIG_TC_CHARGER is not set
-          # CONFIG_SND_SOC_FS1599 is not set
+          CONFIG_TC_CLASS_SUPPORT=m
+          CONFIG_TC_CHARGER=m
+          CONFIG_SND_SOC_FS1599=m
           # CONFIG_TOUCHSCREEN_GOODIX_BRL_SPI is not set
           # CONFIG_TRAN_FP_DRV_MODE_SPI is not set
           # CONFIG_TRAN_HBM_NOTIFY_FINGERPRINT is not set
