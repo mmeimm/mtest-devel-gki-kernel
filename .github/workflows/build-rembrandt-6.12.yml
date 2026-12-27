@@ -1,0 +1,179 @@
+# rembrandt (Redmi K60E, MT6895) Linux 6.12 GKI 模块构建
+#
+# 路线：ACK android16-6.12-2026-09_r16（6.12.92, KMI 6）官方 boot/system_dlkm 不自编，
+# 只编 OOT vendor 模块。模块树来自 ramabondanp 的 X6871 (同 MT6895) 6.12 归档分支，
+# 构建流程照他的 x6871-kernel-manifest 6.12 profile（2026-12-10 冻结）。
+# 参考：https://github.com/ramabondanp/x6871-kernel-manifest/blob/main/docs/archive/6.12/BUILD-AND-FLASH.md
+#
+# 阶段目标：
+#   mode=x6871-baseline  先原样跑通 X6871 模块构建（预期 420 个 .ko），验证 CI 通道
+#   mode=rembrandt       TODO: 板级适配完成后启用（见 rembrandt/TODO.md）
+name: Build rembrandt 6.12 modules
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '构建模式'
+        type: choice
+        options:
+          - x6871-baseline
+          - rembrandt
+        default: x6871-baseline
+      variant:
+        description: '构建变体'
+        type: choice
+        options:
+          - user
+          - userdebug
+        default: user
+
+permissions:
+  contents: read
+
+env:
+  # manifest 仓钉版 commit（含 6.12 的 local_manifest.xml / setup.sh / build.sh / tools）
+  MANIFEST_REPO: https://github.com/ramabondanp/x6871-kernel-manifest
+  MANIFEST_REV: 2caefd92056a0bd79e6ad65e682dded72be99b5a
+  ACK_MANIFEST_BRANCH: common-android16-6.12-2026-09
+  KVER: '6.12'
+  REPO_REV: v2.74.1
+  GIT_TERMINAL_PROMPT: '0'
+  # ---- rembrandt 适配入口（TODO，见 rembrandt/TODO.md）----
+  # 板级 config fragment，适配后应为 "entry_level_legacy.config rembrandt.config"
+  DEFCONFIG_OVERLAYS: 'entry_level_legacy.config X6871.config'
+  SUPPORT_PLATFORM: mt6895
+  # rembrandt DTS 在模块树中的目标路径（TODO: cust.dtsi 重建后放入）
+  REMBRANDT_DTS_PATH: 'kernel_device_modules-6.12/arch/arm64/boot/dts/mediatek/rembrandt.dts'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # 免费 runner 上限 6 小时；repo sync + Bazel 全量构建是主要耗时
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout CI repo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          # ACK sync + Bazel out 约需 60GiB+，免费 runner 默认可用约 30-40GiB，必须先清
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /usr/share/swift /usr/local/share/powershell /opt/microsoft
+          sudo docker image prune -af || true
+          df -h /
+
+      - name: Install host dependencies and repo tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential flex gnupg libelf-dev libssl-dev lz4 \
+            openssl python3 rsync zstd erofs-utils
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 \
+            "https://gerrit.googlesource.com/git-repo/+/refs/tags/$REPO_REV/repo?format=TEXT" \
+            | base64 -d > repo
+          chmod +x repo
+          echo "$PWD" >> "$GITHUB_PATH"
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Clone manifest repo (pinned)
+        run: |
+          git clone "$MANIFEST_REPO" "$RUNNER_TEMP/manifest"
+          cd "$RUNNER_TEMP/manifest"
+          git checkout "$MANIFEST_REV"
+          ls local_manifest.xml setup.sh build.sh
+
+      - name: Repo init and sync ACK + module trees
+        run: |
+          mkdir -p "$RUNNER_TEMP/ws"
+          cd "$RUNNER_TEMP/ws"
+          repo init -u https://android.googlesource.com/kernel/manifest \
+            -b "$ACK_MANIFEST_BRANCH" --depth=1
+          mkdir -p .repo/local_manifests
+          cp "$RUNNER_TEMP/manifest/local_manifest.xml" .repo/local_manifests/x6871.xml
+          # TODO(rembrandt): 板级适配后把 local_manifest 换成 rembrandt 版
+          # （模块仓 fork 后 revision 指向 rembrandt 分支），见 rembrandt/TODO.md
+          repo sync -c --no-tags --no-clone-bundle -j"$(nproc)"
+          df -h "$RUNNER_TEMP"
+
+      - name: Setup (KVER=6.12)
+        run: |
+          cd "$RUNNER_TEMP/ws"
+          KVER="$KVER" "$RUNNER_TEMP/manifest/setup.sh"
+
+      - name: Build OOT modules
+        run: |
+          cd "$RUNNER_TEMP/ws"
+          # build.sh 内部即归档文档的 Bazel 命令：
+          #   //kernel_device_modules-6.12:mgk_64_k612_customer_modules_install.$VARIANT
+          #   DEFCONFIG_OVERLAYS="entry_level_legacy.config X6871.config"
+          # TODO(rembrandt): mode=rembrandt 时需 patch build.sh 的
+          # DEFCONFIG_OVERLAYS 为 $DEFCONFIG_OVERLAYS 并注入 rembrandt DTS/config
+          if [ "${{ inputs.mode }}" = "rembrandt" ]; then
+            echo "::warning::rembrandt 板级适配未完成，本次仍按 X6871 baseline 构建"
+          fi
+          mkdir -p "$RUNNER_TEMP/tmp"
+          TMPDIR="$RUNNER_TEMP/tmp" KVER="$KVER" \
+            "$RUNNER_TEMP/manifest/build.sh" "${{ inputs.variant }}" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          df -h "$RUNNER_TEMP"
+
+      - name: Collect modules
+        id: collect
+        run: |
+          cd "$RUNNER_TEMP/ws"
+          install_dir=$(find out_bazel -type d \
+            -name "mgk_64_k612_customer_modules_install.${{ inputs.variant }}" | head -1)
+          echo "install_dir=$install_dir"
+          test -n "$install_dir"
+          mkdir -p "$RUNNER_TEMP/out/modules"
+          find "$install_dir" -name '*.ko' -exec cp -a {} "$RUNNER_TEMP/out/modules/" \;
+          count=$(ls "$RUNNER_TEMP/out/modules" | wc -l)
+          echo "ko_count=$count" >> "$GITHUB_OUTPUT"
+          echo "### .ko count: $count (X6871 baseline 预期 420)" >> "$GITHUB_STEP_SUMMARY"
+          # vermagic 抽查：应为 6.12.92-android16-6 KMI
+          modinfo -F vermagic "$(ls "$RUNNER_TEMP/out/modules"/*.ko | head -1)" || true
+          (cd "$RUNNER_TEMP/out/modules" && sha256sum *.ko > ../modules.sha256)
+
+      - name: KMI check (partial)
+        run: |
+          # 完整 8 道门 verify-kmi-abi.py 需要 repack 后的 vendor_boot/vendor_dlkm/
+          # odm_dlkm 目录（见归档文档第 2 节），CI 里先做 vermagic 全量一致性检查；
+          # TODO: 接入 repack 流程后在此跑：
+          #   tools/verify-kmi-abi.py --kver 6.12 --ws "$RUNNER_TEMP/ws" \
+          #     --vb-dir ... --vd-dir ... --od-dir ...
+          cd "$RUNNER_TEMP/out/modules"
+          for ko in *.ko; do modinfo -F vermagic "$ko" 2>/dev/null; done \
+            | sort | uniq -c | tee "$RUNNER_TEMP/out/vermagic.txt"
+          if grep -qv '6\.12\.92-android16-6' "$RUNNER_TEMP/out/vermagic.txt"; then
+            echo "::error::存在非 6.12.92-android16-6 vermagic 的模块"
+            exit 1
+          fi
+
+      - name: Pack vendor_dlkm image (TODO placeholder)
+        run: |
+          # TODO(rembrandt): 按 rembrandt 分区大小与模块清单打包 vendor_dlkm.erofs
+          # + AVB footer。当前仅打包 .ko tarball 供审计/手动 repack。
+          cd "$RUNNER_TEMP/out"
+          tar -czf "rembrandt-6.12-modules-${{ inputs.mode }}-${{ inputs.variant }}.tar.gz" \
+            modules modules.sha256 vermagic.txt
+          ls -lh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rembrandt-6.12-${{ inputs.mode }}-${{ inputs.variant }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/out/*.tar.gz
+            ${{ runner.temp }}/build.log
+          if-no-files-found: error
+          retention-days: 14
