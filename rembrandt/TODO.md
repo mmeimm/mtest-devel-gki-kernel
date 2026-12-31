@@ -88,3 +88,53 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
   从 5.10 树 port（panel-m11r 76KB、fts L11_fts_spi 整目录、
   xiaomi_touch 39KB、sc8551 34KB、bq28z610 64KB、pd_cp_manager
   50KB、simtray 2KB）。仍不可刷机，未动手机。
+
+## run #12-#21 结果（2026-12-31，板级 port 第二批 v5）
+- 内容：allowlist 摘 Transsion tc_* 充电栈 29 + tran_charge_transfer/
+  tran_usb_ctrl/pca_tfcp_ta/tran_extcon_usb（共 33，tran_extcon_usb
+  ko_deps tc_tcpc/tc_common_class，run #14 抓到）；CONFIG_TC_CLASS_SUPPORT/
+  TC_CHARGER 关；mt6375-charger 换树内非 Transsion 源
+  drivers/power/supply/mt6375-charger.c（ko_deps charger_class+
+  mtk_chg_type_det）；mtk_battery_manager 去 tc_common_class ko_dep
+  （header stub 生效）；charger_class.h/.c 补小米 cp ops+wrappers
+  （is_bypass_enabled/cp_set_mode/cp_device_init/cp_get_vbatt/
+  cp_get_ibatt/cp_enable_adc/cp_get_bypass_support，ops 字段追加末尾），
+  adapter_class 补 set_cap_xm；pmic_voter.c/h 回 mtk_charger_framework
+  （5.10 布局）；port simtray/sc8551/bq28z610/pd_cp_manager
+  （源码仓内 rembrandt/port-batch2/，workflow raw 拉取注入
+  drivers/power/supply/mediatek/，hwid.h stub）。
+- 适配要点：i2c/platform remove 改 void、probe 去 id（sc8551 用
+  of_device_get_match_data）、driver .owner 删除、bq28z610 time_init
+  改名+ktime %lld+night_charging clamp 删除（6.12 mtk_battery 无此字段）、
+  sc8551 cp_property 本地定义、pd_cp_manager 小米 usb_property 层本地
+  stub（usb_get/set_property/night_charging_get_flag/soft_reset，
+  运行时值恒 0/-ENOTSUPP，framework 侧待 port）+ pd_connect_event
+  本地枚举+icl_votable 改用自有 find_votable("CHARGER_ICL")。
+- 失败迭代：#12 新建 drivers/misc/BUILD.bazel 改 bazel package 边界致
+  Kconfig sandbox 丢 drivers/misc/mediatek/Kconfig（simtray 挪入
+  power/supply 包）；#13 bq28z610 编译错；#14 tran_extcon_usb 拉回
+  tc_common_class redefinition；#15 sc8551 hdrs 缺 adapter_class.h 等；
+  #16 sc8551 cp_property/id；#17 modpost chr_get_debug_level undefined
+  （sc8551 ko_deps 加 mtk_charger_framework）；#18-#20 pd_cp_manager
+  枚举/字段问题。
+- run #21（52986201136，rembrandt/user）completed success：
+  https://github.com/mmeimm/mtest-devel-gki-kernel/actions/runs/52986201136
+  `INFO: Build completed successfully, 5168 total actions`，
+  `allowlist dropped: 33`，`collected ko_count=538`（567-33+4），
+  unique 538，vermagic 全量
+  `538 6.12.92-android16-6-g7cc745542612-4k SMP preempt mod_unload modversions aarch64`。
+  tc_*.ko 0 个；simtray/sc8551/bq28z610/pd_cp_manager/mt6375-charger/
+  charger_class 均在产物内。depmod 一条既有 warning：
+  wlan_drv_gen4m_6895.ko needs unknown symbol update_pre_cal_status
+  （与本批无关，baseline 即有待核）。
+- artifact rembrandt-6.12-rembrandt-user-21（255,811,434 bytes，
+  id 18341041677，2027-01-14 过期）。原始 log logs/run12/…run21/。
+- stock-only 按名剩 15：fts_touch_spi、xiaomi_touch、
+  panel-m11r-38-0a-0a-dsc-cmd、mediatek-drm-gateic、
+  mediatek-drm-panel-drv、gpu_plaid、mi-memory、mtk-mmc-autok、
+  mtk_mm_heap（真缺失 9）+ fan53870/wl2868c 改名件 +
+  mediatek-drm/mtk-swpm-perf-arm-pmu/xhci-mtk-hcd 等价改名 +
+  regmap-spmi（核心侧待打包核对）。
+- 下一批：面板+触控（panel-m11r/fts_touch_spi/xiaomi_touch +
+  mediatek-drm-gateic/panel-drv target）；pd_cp_manager 的
+  usb_property framework 侧 port；仍不可刷机，未动手机。
