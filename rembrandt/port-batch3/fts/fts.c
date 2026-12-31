@@ -35,6 +35,7 @@
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/vmalloc.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/input.h>
 #include <linux/input/mt.h>
 #include <linux/interrupt.h>
@@ -3780,6 +3781,7 @@ static void fts_enter_pointer_event_handler(struct fts_ts_info *info,
 			break;
 		}
 #endif
+		fallthrough;
 	case TOUCH_TYPE_FINGER:
 	/*logError(0, "%s  %s : It is a finger!\n",tag,__func__); */
 	case TOUCH_TYPE_GLOVE:
@@ -3924,7 +3926,7 @@ static void fts_leave_pointer_event_handler(struct fts_ts_info *info,
 			break;
 		}
 #endif
-
+		fallthrough;
 	case TOUCH_TYPE_FINGER:
 	/*logError(0, "%s  %s : It is a finger!\n",tag,__func__); */
 	case TOUCH_TYPE_GLOVE:
@@ -7404,7 +7406,7 @@ static int parse_dt(struct device *dev, struct fts_hw_platform_data *bdata)
 	struct fts_config_info *config_info;
 	u32 temp_val;
 
-	bdata->irq_gpio = of_get_named_gpio_flags(np, "fts,irq-gpio", 0, NULL);
+	bdata->irq_gpio = of_get_named_gpio(np, "fts,irq-gpio", 0);
 
 	logError(0, "%s irq_gpio = %d\n", tag, bdata->irq_gpio);
 	retval = of_property_read_string(np, "fts,pwr-reg-name", &name);
