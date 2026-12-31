@@ -62,3 +62,29 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
 - 原始 log：logs/run10/。已按要求发通知邮件到 carewfs@qq.com（该 run 一次）。
 - 仍不可刷机：板级驱动 port、cust.dtsi 重建、repack/AVB、KMI 全量、
   HyperOS 4 HAL/SELinux 对照未完成；刷机前等 Tian 确认。
+
+## run #11 结果（2026-12-31，板级 port 第一批 v4）
+- 39 个 stock-only 分类见 notes/stock-only-39-classification.md：
+  (a) 已有源码+target 14、(b) GKI 核心/等价改名 12、(c) 真缺失 13。
+  关键机制：mgk_64.bzl `_filter_x6871_modules()` 按
+  x6871_modules.bzl allowlist 过滤，开 CONFIG 不够。
+- v4 patch 注入：allowlist 追加 14 target（MTK 充电栈 10 +
+  extcon-mtk-usb + pidmap + fan53870-ldo + wl2868c-regulator），
+  mgk 表补 charger_class，两 regulator platform 加 mt6895，
+  rembrandt.config 开 MTK_CHARGER 等 7 个 CONFIG。
+- run 52934286920（rembrandt/user）completed success：
+  https://github.com/mmeimm/mtest-devel-gki-kernel/actions/runs/52934286920
+  `Build completed successfully, 5458 total actions`，
+  `collected ko_count=567`（553+14），unique 567，vermagic 全量
+  `567 6.12.92-android16-6-g7cc745542612-4k SMP preempt mod_unload modversions aarch64`。
+- artifact rembrandt-6.12-rembrandt-user-11（260,343,831 bytes，
+  id 18320105599，2027-01-14 过期）。原始 log logs/run11/。
+- stock-only 按名剩 19：(c) 13 + fan53870/wl2868c 改名件
+  （-ldo/-regulator 后缀）+ mediatek-drm/mtk-swpm-perf-arm-pmu/
+  xhci-mtk-hcd 等价改名 + regmap-spmi（核心侧待打包核对）。
+  cfg80211/mac80211/zram/zsmalloc/reboot-mode 等已在产物内。
+- 下一批：摘 tc_* 充电栈（与 charger_class 同符号，mt6375-charger
+  需换非 Transsion 源码）+ (c) 类按面板/触控/SC8551/bq28z610 优先
+  从 5.10 树 port（panel-m11r 76KB、fts L11_fts_spi 整目录、
+  xiaomi_touch 39KB、sc8551 34KB、bq28z610 64KB、pd_cp_manager
+  50KB、simtray 2KB）。仍不可刷机，未动手机。
