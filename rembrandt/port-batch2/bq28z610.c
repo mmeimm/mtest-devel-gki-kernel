@@ -46,7 +46,7 @@ enum product_name {
 
 static int log_level = 1;
 static int product_name = XAGA_NO;
-static ktime_t time_init = -1;
+static ktime_t bq_time_init = -1;
 
 #define fg_err(fmt, ...)					\
 do {								\
@@ -797,7 +797,7 @@ static int calc_delta_time(ktime_t time_last, int *delta_time)
 	if (*delta_time < 0)
 		*delta_time = 0;
 
-	fg_dbg("now:%ld, last:%ld, delta:%d\n", time_now, time_last, *delta_time);
+	fg_dbg("now:%lld, last:%lld, delta:%d\n", time_now, time_last, *delta_time);
 
 	return 0;
 }
@@ -992,7 +992,7 @@ static int bq_battery_soc_smooth_tracking(struct bq_fg_chip *bq,
 			last_raw_soc = raw_soc;
 			optimiz_soc += soc_changed;
 			last_optimiz_time = ktime_get();
-			fg_info("optimiz_soc:%d, last_optimiz_time%ld\n",
+			fg_info("optimiz_soc:%d, last_optimiz_time%lld\n",
 					optimiz_soc, last_optimiz_time);
 			if (optimiz_soc > 100)
 				optimiz_soc = 100;
@@ -1258,7 +1258,7 @@ static void fg_update_status(struct bq_fg_chip *bq)
 	} else {
                 gm = (struct mtk_battery *)power_supply_get_drvdata(bq->batt_psy);
 		time_now = ktime_get();
-		if (time_init != -1 && (time_now - time_init < 10000 ))
+		if (bq_time_init != -1 && (time_now - bq_time_init < 10000 ))
 		{
 			bq->ui_soc = bq->rsoc;
 			goto out;
@@ -1267,10 +1267,7 @@ static void fg_update_status(struct bq_fg_chip *bq)
 #ifdef CONFIG_TARGET_PRODUCT_PEARL
 
 #else
-			if(gm->night_charging && bq->ui_soc > 80 && bq->ui_soc > last_soc){
-                        bq->ui_soc = last_soc;
-                        fg_err("%s last_soc = %d, night_charging = %d,\n", __func__, last_soc, gm->night_charging);
-                }
+			/* night_charging clamp dropped: no such field in 6.12 mtk_battery */
 #endif
 
 		goto out;
@@ -2478,7 +2475,7 @@ static int fg_probe(struct i2c_client *client)
 		return ret;
 	}
 
-	time_init = ktime_get();
+	bq_time_init = ktime_get();
 	fg_update_status(bq);
 
 	ret = fg_init_psy(bq);
