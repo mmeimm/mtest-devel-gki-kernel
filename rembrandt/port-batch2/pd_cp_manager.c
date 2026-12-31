@@ -124,7 +124,7 @@ struct usbpd_pm {
 
 	enum pdm_sm_state state;
 	enum pdm_sm_status sm_status;
-	enum adapter_event pd_type;
+	enum pd_connect_event pd_type;
 	bool	pdm_active;
 	bool	psy_change_running;
 	bool	master_cp_enable;
@@ -1242,7 +1242,7 @@ static void pdm_psy_change(struct work_struct *work)
 		pdm_err("Failed to read pd type!\n");
 		goto out;
 	} else {
-		pdpm->pd_type = val;
+		pdpm->pd_type = (enum pd_connect_event)val;
 	}
 
 	ret = usb_get_property(USB_PROP_PD_VERIFY_DONE, &val);
