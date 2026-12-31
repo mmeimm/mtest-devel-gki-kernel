@@ -317,7 +317,7 @@ jobs:
                       "charger_class.h", "mtk_charger.h", "adapter_class.h",
                       "mtk_charger_algorithm_class.h", "mtk_smartcharging.h"],
               includes = [".", "mediatek"],
-              ko_deps = [":charger_class"],
+              ko_deps = [":charger_class", ":mtk_charger_framework"],
           %s)
           define_mgk_ddk_ko(
               name = "bq28z610",
