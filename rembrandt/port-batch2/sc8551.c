@@ -82,6 +82,19 @@ struct sc8551 {
 	int bat_ocp;
 };
 
+/* cp_property/CP_SYSFS_FIELD_RO from 5.10 mtk_charger.h (Xiaomi ext) */
+enum cp_property {
+	CP_PROP_VBUS,
+	CP_PROP_IBUS,
+	CP_PROP_TDIE,
+	CP_PROP_CHIP_OK,
+};
+#define CP_SYSFS_FIELD_RO(_name, _prop) \
+{ \
+	.attr = __ATTR(_name, 0444, cp_sysfs_show, cp_sysfs_store), \
+	.prop = _prop, \
+	.get = _name##_get, \
+}
 struct mtk_cp_sysfs_field_info {
 	struct device_attribute attr;
 	enum cp_property prop;
@@ -1121,14 +1134,14 @@ static int sc8551_probe(struct i2c_client *client)
 
 	//wakeup_source_init(&chip->irq_handle_wakelock, "sc8551_irq_handle_wakelock");
 	INIT_DELAYED_WORK(&chip->irq_handle_work, sc8551_irq_handler);
-	strncpy(chip->model_name, id->name, I2C_NAME_SIZE);
+	strncpy(chip->model_name, client->name, I2C_NAME_SIZE);
 	chip->regmap = devm_regmap_init_i2c(client, &sc8551_regmap_config);
 	if (IS_ERR(chip->regmap)) {
 		sc_err("failed to allocate regmap\n");
 		return PTR_ERR(chip->regmap);
 	}
 
-	ret = sc8551_check_work_mode(chip, id->driver_data);
+	ret = sc8551_check_work_mode(chip, (kernel_ulong_t)of_device_get_match_data(dev));
 	if (ret) {
 		sc_err("failed to check work_mode\n");
 		return ret;
