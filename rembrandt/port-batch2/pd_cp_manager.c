@@ -29,6 +29,29 @@
 #include "bq28z610.h"
 #include "../../../misc/hwid/hwid.h"
 
+/* Xiaomi usb_property layer (5.10 mtk_charger framework) not in 6.12
+ * tree yet: local stubs so the driver compiles; values read as
+ * unsupported/0 until the framework side is ported. TODO(batch3). */
+enum usb_property {
+	USB_PROP_REAL_TYPE, USB_PROP_QUICK_CHARGE_TYPE,
+	USB_PROP_PD_AUTHENTICATION, USB_PROP_PD_VERIFYING, USB_PROP_PD_TYPE,
+	USB_PROP_APDO_MAX, USB_PROP_TYPEC_MODE, USB_PROP_TYPEC_CC_ORIENTATION,
+	USB_PROP_FFC_ENABLE, USB_PROP_CHARGE_FULL, USB_PROP_CONNECTOR_TEMP,
+	USB_PROP_TYPEC_BURN, USB_PROP_SW_CV, USB_PROP_INPUT_SUSPEND,
+	USB_PROP_JEITA_CHG_INDEX, USB_PROP_POWER_MAX, USB_PROP_QC3_TYPE,
+	USB_PROP_OTG_ENABLE, USB_PROP_PD_VERIFY_DONE, USB_PROP_CP_IBUS_DELTA,
+	USB_PROP_MTBF_TEST, USB_PROP_CP_CHARGE_RECOVERY, USB_PROP_PMIC_IBAT,
+	USB_PROP_PMIC_VBUS, USB_PROP_INPUT_CURRENT_NOW,
+	USB_PROP_BATTCONT_ONLINE, USB_PROP_THERMAL_REMOVE, USB_PROP_WARM_TERM,
+};
+static inline int usb_get_property(enum usb_property bp, int *val)
+{ *val = 0; return -ENOTSUPP; }
+static inline int usb_set_property(enum usb_property bp, int val)
+{ return -ENOTSUPP; }
+static inline int night_charging_get_flag(void) { return 0; }
+static inline int get_soft_reset_status(void) { return 0; }
+static inline void set_soft_reset_status(int val) { }
+
 static struct platform_driver pdm_driver;
 enum pdm_sm_state {
 	PD_PM_STATE_ENTRY,
