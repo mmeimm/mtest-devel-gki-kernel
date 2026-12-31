@@ -138,3 +138,45 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
 - 下一批：面板+触控（panel-m11r/fts_touch_spi/xiaomi_touch +
   mediatek-drm-gateic/panel-drv target）；pd_cp_manager 的
   usb_property framework 侧 port；仍不可刷机，未动手机。
+
+## run #22-#32 结果（2026-12-31/2027-01-01，板级 port 第三批 v6 面板+触控）
+- 内容：panel-m11r-38-0a-0a-dsc-cmd 从 5.10 port（去 mi_disp 整块、
+  本地 struct lcm/LCM_setting_table、init 挂 .panel_init、round
+  corner 关）；mediatek-drm-gateic/mediatek-drm-panel-drv 树内源码
+  新建 BUILD target（ko_deps leds-mtk+mediatek_drm_v1 /
+  gateic+mtk_panel_ext+mediatek_drm_v1）；allowlist 摘 X6871
+  panel-rm69220；CONFIG_DRM_MEDIATEK_PANEL=m +
+  DRM_PANEL_M11R_38_0A_0A_DSC_CMD=m（Kconfig 补符号）。
+  fts_touch_spi（L11a 变体，rembrandt.config 确认）+ xiaomi_touch
+  从 5.10 port，注入 GT9886 包 rembrandt/ 子目录；fts 显示通知
+  mi_disp→mtk_disp_notify，probe -EPROBE_DEFER 等 xiaomi_touch。
+  源码仓内 rembrandt/port-batch3/，注入脚本 inject.py（workflow
+  表达式长度上限，v6 python 外置）。
+- 失败迭代：#22 mtk_log.h aee.h include 路径（补 mt-plat copts）；
+  #23 m11r format/prototype/MIPI_DSI_MODE_EOT_PACKET 已删；
+  #24 xiaomi_touch no_llseek→noop_llseek；#25 gateic modpost
+  mtk_dprec_logger_pr/g_mobile_log/g_detail_log undefined
+  （ko_deps 加 mediatek_drm_v1）；#26 fts stdarg.h→linux/stdarg.h；
+  #27 spi_transfer delay_usecs→delay.value；#28 vmalloc.h；
+  #29 fallthrough 标注+pinctrl/consumer.h+of_get_named_gpio；
+  #30/#31 reset-gpio 第二处 of_get_named_gpio_flags。
+- run 53043496537（rembrandt/user）completed success：
+  https://github.com/mmeimm/mtest-devel-gki-kernel/actions/runs/53043496537
+  `INFO: Build completed successfully, 5188 total actions`，
+  `collected ko_count=542`（538-1 rm69220+5），unique 542，
+  vermagic 全量
+  `542 6.12.92-android16-6-g7cc745542612-4k SMP preempt mod_unload modversions aarch64`。
+  panel-m11r/mediatek-drm-gateic/mediatek-drm-panel-drv/
+  fts_touch_spi/xiaomi_touch 均在产物内，rm69220 已摘。
+- artifact rembrandt-6.12-rembrandt-user-35（258,045,232 bytes，
+  id 18365325150，2027-01-14 过期）。原始 log logs/run22/…run32/。
+- stock-only 按名剩 10：gpu_plaid、mi-memory、mtk-mmc-autok、
+  mtk_mm_heap（真缺失 4）+ fan53870/wl2868c 改名件 +
+  mediatek-drm/mtk-swpm-perf-arm-pmu/xhci-mtk-hcd 等价改名 +
+  regmap-spmi（核心侧待打包核对）。
+- 下一批源码位置已核：mtk_mm_heap 在 5.10
+  drivers/dma-buf/heaps/mtk_mm_heap.c；mtk-mmc-autok 在
+  drivers/mmc/host/mtk-mmc-autok.c/.h；gpu_plaid/mi-memory
+  5.10 树内无同名文件（疑小米私有/改名，待查 stock 符号）。
+  功能缺口：mi_disp 特性（DC/GIR/SPR/WP/doze 亮度/ESD/round
+  corner）、fts AOD LP 事件无 MTK 等价，实机验证。仍不可刷机。
