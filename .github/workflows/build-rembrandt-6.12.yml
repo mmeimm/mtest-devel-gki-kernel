@@ -146,6 +146,13 @@ jobs:
           # CONFIG_TRAN_FLASHLIGHT_TELE_SUPPORT is not set
           # CONFIG_TRAN_SENSORHUB_SUPPORT is not set
           # CONFIG_TRAN_ELLIPTIC_ULTRASOUND_PROXIMITY is not set
+          CONFIG_MTK_CHARGER=m
+          CONFIG_MTK_CHARGER_TYPE_DETECT=m
+          CONFIG_MTK_PUMP_EXPRESS_PLUS_SUPPORT=m
+          CONFIG_MTK_PUMP_EXPRESS_PLUS_20_SUPPORT=m
+          CONFIG_MTK_PUMP_EXPRESS_40_SUPPORT=m
+          CONFIG_EXTCON_MTK_USB=m
+          CONFIG_MTK_PID_MAP=m
           EOF
             export OVERLAYS="entry_level_legacy.config rembrandt.config"
             echo "rembrandt mode: OVERLAYS=$OVERLAYS"
@@ -160,6 +167,57 @@ jobs:
             sed -i 's/^static unsigned int last_aod_level;$/static unsigned int last_aod_level __maybe_unused;/' "$panel_c"
             grep -n 'last_aod_level' "$panel_c" | sed -n '1,5p'
             grep -q 'last_aod_level __maybe_unused;' "$panel_c"
+            # v4 board port batch 1 (2026-12-31): 14 stock-only modules
+            # already have source+target in the 6.12 tree but are filtered
+            # out by _filter_x6871_modules() (mgk_64.bzl) via the
+            # x6871_modules.bzl allowlist. Append them to the allowlist;
+            # charger_class also needs adding to the mgk device list
+            # (target exists, list entry was dropped for tc_charger_class);
+            # fan53870-ldo/wl2868c-regulator are platform-tagged mt6789
+            # only, add mt6895. See notes/stock-only-39-classification.md.
+            # tc_* stack stays this batch (compile check); duplicate
+            # charger_class symbols are a load-time depmod issue, removal
+            # of tc_* is a later batch.
+            python3 - <<'PYEOF'
+          import pathlib
+          allow = pathlib.Path("kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl")
+          text = allow.read_text()
+          targets = [
+              "drivers/power/supply:adapter_class",
+              "drivers/power/supply:charger_class",
+              "drivers/power/supply:mtk_charger_algorithm_class",
+              "drivers/power/supply:mtk_charger_framework",
+              "drivers/power/supply:mtk_chg_type_det",
+              "drivers/power/supply:mtk_pd_adapter",
+              "drivers/power/supply:mtk_pd_charging",
+              "drivers/power/supply:mtk_pep",
+              "drivers/power/supply:mtk_pep20",
+              "drivers/power/supply:mtk_pep40",
+              "drivers/misc/mediatek/extcon:extcon-mtk-usb",
+              "drivers/misc/mediatek/pidmap:pidmap",
+              "drivers/regulator:fan53870-ldo",
+              "drivers/regulator:wl2868c-regulator",
+          ]
+          lines = "".join(
+              '    "//kernel_device_modules-{}/%s".format(kernel_version): True,\n' % t
+              for t in targets if t not in text)
+          assert text.rstrip().endswith("}")
+          text = text.rstrip()[:-1] + lines + "}\n"
+          allow.write_text(text)
+          print("allowlist appended:", lines.count("True"))
+          mgk = pathlib.Path("kernel_device_modules-6.12/kernel/kleaf/mgk_64.bzl")
+          m = mgk.read_text()
+          anchor = '"//kernel_device_modules-{}/drivers/power/supply:adapter_class".format(kernel_version),'
+          assert anchor in m and "supply:charger_class" not in m
+          m = m.replace(anchor, anchor + '\n    "//kernel_device_modules-{}/drivers/power/supply:charger_class".format(kernel_version),', 1)
+          for reg in ("fan53870-ldo", "wl2868c-regulator"):
+              old = 'drivers/regulator:%s".format(kernel_version): "mt6789"' % reg
+              assert old in m, reg
+              m = m.replace(old, old.replace('"mt6789"', '"mt6789 mt6895"'), 1)
+          mgk.write_text(m)
+          print("mgk_64.bzl patched: charger_class + regulator platforms")
+          PYEOF
+            grep -c 'rembrandt\|adapter_class\|charger_class\|extcon-mtk-usb\|pidmap\|fan53870-ldo\|wl2868c-regulator' kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl
           fi
           mkdir -p "$RUNNER_TEMP/tmp"
           TMPDIR="$RUNNER_TEMP/tmp" KVER="$KVER" \
