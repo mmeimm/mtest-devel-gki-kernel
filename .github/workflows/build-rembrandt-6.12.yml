@@ -262,7 +262,10 @@ jobs:
           allow = root / "kernel/kleaf/x6871_modules.bzl"
           lines = allow.read_text().splitlines(keepends=True)
           drop = ("drivers/power/supply:tc_", "drivers/power/supply:tran_charge_transfer",
-                  "drivers/power/supply:tran_usb_ctrl", "drivers/power/supply:pca_tfcp_ta")
+                  "drivers/power/supply:tran_usb_ctrl", "drivers/power/supply:pca_tfcp_ta",
+                  # tran_extcon_usb ko_deps tc_tcpc/tc_common_class (run #14
+                  # redefinition); rembrandt uses extcon-mtk-usb from batch 1
+                  "drivers/misc/mediatek/extcon:tran_extcon_usb")
           kept = [l for l in lines if not any(d in l for d in drop)]
           print("allowlist dropped:", len(lines) - len(kept))
           assert len(lines) - len(kept) >= 29
