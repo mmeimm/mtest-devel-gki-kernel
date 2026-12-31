@@ -7431,9 +7431,7 @@ static int parse_dt(struct device *dev, struct fts_hw_platform_data *bdata)
 	} */
 
 	if (of_property_read_bool(np, "fts,reset-gpio-enable")) {
-		bdata->reset_gpio = of_get_named_gpio_flags(np,
-				    "fts,reset-gpio", 0,
-				    NULL);
+		bdata->reset_gpio = of_get_named_gpio(np, "fts,reset-gpio", 0);
 		logError(0, "%s reset_gpio =%d\n", tag, bdata->reset_gpio);
 	} else {
 		bdata->reset_gpio = GPIO_NOT_DEFINED;
