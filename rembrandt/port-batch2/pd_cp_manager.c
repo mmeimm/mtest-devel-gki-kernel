@@ -44,6 +44,13 @@ enum usb_property {
 	USB_PROP_PMIC_VBUS, USB_PROP_INPUT_CURRENT_NOW,
 	USB_PROP_BATTCONT_ONLINE, USB_PROP_THERMAL_REMOVE, USB_PROP_WARM_TERM,
 };
+enum adapter_event {
+	MTK_PD_CONNECT_NONE, MTK_PD_CONNECT_HARD_RESET,
+	MTK_PD_CONNECT_PE_READY_SNK, MTK_PD_CONNECT_PE_READY_SNK_PD30,
+	MTK_PD_CONNECT_PE_READY_SNK_APDO, MTK_PD_CONNECT_TYPEC_ONLY_SNK,
+	MTK_TYPEC_WD_STATUS, MTK_TYPEC_HRESET_STATUS, MTK_PD_UVDM,
+	MTK_PD_CONNECT_SOFT_RESET,
+};
 static inline int usb_get_property(enum usb_property bp, int *val)
 { *val = 0; return -ENOTSUPP; }
 static inline int usb_set_property(enum usb_property bp, int val)
@@ -381,7 +388,7 @@ static bool pdm_evaluate_src_caps(struct usbpd_pm *pdpm)
 			pdpm->cp_4_1_mode = true;
 		} else if (pdpm->cap.maxwatt[i] > pdpm->apdo_max_watt) {
 			if((pdpm->supported_4_1) && (pdpm->apdo_max_ibus > pdpm->cap.ma[i])){
-				pdm_info("supported_4_1 = %d, apdo_max_ibus = %d, cap.ma[i] = %d\n", pdpm->supported_4_1, pdpm->apdo_max_ibus, i, pdpm->cap.ma[i]);
+				pdm_info("supported_4_1 = %d, apdo_max_ibus = %d, cap.ma[i] = %d\n", pdpm->supported_4_1, pdpm->apdo_max_ibus, pdpm->cap.ma[i]);
 				legal_pdo = true;
 				break;
 			}
@@ -1105,9 +1112,9 @@ static bool pdm_handle_sm(struct usbpd_pm *pdpm)
 		if (!pdpm->input_suspend) {
 			charger_dev_enable_powerpath(pdpm->charger_dev, true);
 			if(pdpm->bms_i2c_error_count >= 3)
-				vote(pinfo->icl_votable, ICL_VOTER, true, 500);
+				vote(pdpm->icl_votable, ICL_VOTER, true, 500);
 			else
-				vote(pinfo->icl_votable, ICL_VOTER, true, 3000);
+				vote(pdpm->icl_votable, ICL_VOTER, true, 3000);
 		}
 		pdm_err("icl_effective_result = %d\n", get_effective_result(pdpm->icl_votable));
 
