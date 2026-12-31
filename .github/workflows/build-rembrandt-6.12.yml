@@ -119,6 +119,8 @@ jobs:
           KVER="$KVER" "$RUNNER_TEMP/manifest/setup.sh"
 
       - name: Build OOT modules
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP/ws"
           # build.sh 内部即归档文档的 Bazel 命令：
@@ -135,8 +137,11 @@ jobs:
           # unconditionally; TC_CLASS_SUPPORT off -> tc_common_class.h stubs
           # collide with .c (run #8 redefinition). Prune via allowlist later.
           CONFIG_USB_SWITCH_ET7480=y
-          CONFIG_TC_CLASS_SUPPORT=m
-          CONFIG_TC_CHARGER=m
+          # v5 (batch 2): tc_* stack pruned from allowlist below, so the
+          # TC configs can finally go off (run #8 redefinition came from
+          # building tc_common_class.c with stubs; it is no longer built).
+          # CONFIG_TC_CLASS_SUPPORT is not set
+          # CONFIG_TC_CHARGER is not set
           CONFIG_SND_SOC_FS1599=m
           # CONFIG_TOUCHSCREEN_GOODIX_BRL_SPI is not set
           # CONFIG_TRAN_FP_DRV_MODE_SPI is not set
@@ -218,6 +223,255 @@ jobs:
           print("mgk_64.bzl patched: charger_class + regulator platforms")
           PYEOF
             grep -c 'rembrandt\|adapter_class\|charger_class\|extcon-mtk-usb\|pidmap\|fan53870-ldo\|wl2868c-regulator' kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl
+            # v5 board port batch 2 (2026-12-31): prune Transsion tc_*
+            # charger stack (duplicate charger_class symbols), switch
+            # mt6375-charger to the in-tree non-Transsion source, and port
+            # simtray/sc8551/bq28z610/pd_cp_manager from the 5.10 tree
+            # (sources in this repo under rembrandt/port-batch2/, fetched
+            # raw because the SHA-256 repo cannot be checked out).
+            port_base="https://raw.githubusercontent.com/mmeimm/mtest-devel-gki-kernel/main/rembrandt/port-batch2"
+            mkdir -p kernel_device_modules-6.12/drivers/power/supply/mediatek \
+                     kernel_device_modules-6.12/drivers/misc/hwid
+            for f in sc8551.c sc8551.h bq28z610.c bq28z610.h \
+                     pd_cp_manager.c pd_cp_manager.h sc8561_reg.h \
+                     pmic_voter.c pmic_voter.h; do
+              curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+                "$port_base/$f" \
+                -o "kernel_device_modules-6.12/drivers/power/supply/mediatek/$f"
+            done
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$port_base/simtray.c" \
+              -o kernel_device_modules-6.12/drivers/misc/simtray.c
+            ls -l kernel_device_modules-6.12/drivers/power/supply/mediatek/ \
+                  kernel_device_modules-6.12/drivers/misc/simtray.c
+            # hwid stub: get_hw_sku() is only called under
+            # CONFIG_TARGET_PRODUCT_XAGA in the ported drivers.
+            cat > kernel_device_modules-6.12/drivers/misc/hwid/hwid.h <<'HWIDEOF'
+          #ifndef __HWID_H__
+          #define __HWID_H__
+          static inline const char *get_hw_sku(void) { return ""; }
+          static inline const char *get_hw_country(void) { return ""; }
+          static inline const char *get_hw_level(void) { return ""; }
+          static inline const char *get_hw_version(void) { return ""; }
+          #endif
+          HWIDEOF
+            python3 - <<'PYEOF'
+          import pathlib, re
+          root = pathlib.Path("kernel_device_modules-6.12")
+          # --- allowlist: drop tc_* + tran charge/usb + pca_tfcp_ta, add 4
+          allow = root / "kernel/kleaf/x6871_modules.bzl"
+          lines = allow.read_text().splitlines(keepends=True)
+          drop = ("drivers/power/supply:tc_", "drivers/power/supply:tran_charge_transfer",
+                  "drivers/power/supply:tran_usb_ctrl", "drivers/power/supply:pca_tfcp_ta")
+          kept = [l for l in lines if not any(d in l for d in drop)]
+          print("allowlist dropped:", len(lines) - len(kept))
+          assert len(lines) - len(kept) >= 29
+          text = "".join(kept)
+          new = ["drivers/power/supply:sc8551", "drivers/power/supply:bq28z610",
+                 "drivers/power/supply:pd_cp_manager", "drivers/misc:simtray"]
+          add = "".join('    "//kernel_device_modules-{}/%s".format(kernel_version): True,\n' % t
+                        for t in new if t not in text)
+          assert text.rstrip().endswith("}")
+          allow.write_text(text.rstrip()[:-1] + add + "}\n")
+          # --- mgk device list: add the 4 after charger_class (v4 anchor)
+          mgk = root / "kernel/kleaf/mgk_64.bzl"
+          m = mgk.read_text()
+          anchor = '"//kernel_device_modules-{}/drivers/power/supply:charger_class".format(kernel_version),'
+          assert anchor in m
+          addm = "".join('\n    "//kernel_device_modules-{}/%s".format(kernel_version),' % t for t in new)
+          mgk.write_text(m.replace(anchor, anchor + addm, 1))
+          # --- power/supply BUILD.bazel
+          build = root / "drivers/power/supply/BUILD.bazel"
+          b = build.read_text()
+          # mt6375-charger: Transsion source -> in-tree MTK source
+          pat = re.compile(r'(name = "mt6375-charger",\n    srcs = \[\n)        "transsion/mt6375-charger\.c",\n(    \],\n    hdrs = \[\n)(?:        "transsion/[^"]+",\n)+(    \],\n    includes = \[\n)        "\.",\n        "transsion",\n(    \],\n    ko_deps = \[\n)        ":tc_charger_class",\n(    \],)')
+          b2, n = pat.subn(r'\g<1>        "mt6375-charger.c",\n\g<2>        "charger_class.h",\n        "mtk_charger.h",\n        "mtk_chg_type_det.h",\n\g<3>        ".",\n\g<4>        ":charger_class",\n        ":mtk_chg_type_det",\n\g<5>', b, count=1)
+          assert n == 1, "mt6375 block shape"
+          b = b2
+          # mtk_battery_manager: drop tc_common_class ko_dep (stubs now)
+          assert '        ":tc_common_class",\n' in b
+          b = b.replace('        ":tc_common_class",\n', '', 1)
+          # mtk_charger_framework: pmic_voter back in (5.10 layout)
+          assert '"mtk_pulse_charger.c",\n    ],' in b
+          b = b.replace('"mtk_pulse_charger.c",\n    ],',
+                        '"mtk_pulse_charger.c",\n        "mediatek/pmic_voter.c",\n    ],', 1)
+          assert '"mtk_smartcharging.h",\n    ])' in b
+          b = b.replace('"mtk_smartcharging.h",\n    ])',
+                        '"mtk_smartcharging.h",\n        "mediatek/pmic_voter.h",\n    ])', 1)
+          # new targets
+          copts = '''    copts = [
+              "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include",
+              "-I$(DEVICE_MODULES_PATH)/drivers/power/supply",
+              "-I$(DEVICE_MODULES_PATH)/drivers/power/supply/mediatek",
+          ],
+          '''
+          b += '''
+          # rembrandt port batch 2 (from ProjectRembrandt 5.10 tree)
+          define_mgk_ddk_ko(
+              name = "sc8551",
+              srcs = ["mediatek/sc8551.c"],
+              hdrs = ["mediatek/sc8551.h", "mediatek/sc8561_reg.h",
+                      "charger_class.h", "mtk_charger.h"],
+              includes = [".", "mediatek"],
+              ko_deps = [":charger_class"],
+          %s)
+          define_mgk_ddk_ko(
+              name = "bq28z610",
+              srcs = ["mediatek/bq28z610.c"],
+              hdrs = ["mediatek/bq28z610.h", "mtk_battery.h", "mtk_gauge.h"],
+              includes = [".", "mediatek"],
+              ko_deps = [":mtk_battery_manager"],
+          %s)
+          define_mgk_ddk_ko(
+              name = "pd_cp_manager",
+              srcs = ["mediatek/pd_cp_manager.c"],
+              hdrs = ["mediatek/pd_cp_manager.h", "mediatek/sc8561_reg.h",
+                      "mediatek/bq28z610.h", "mediatek/pmic_voter.h",
+                      "charger_class.h", "mtk_charger.h", "adapter_class.h"],
+              includes = [".", "mediatek"],
+              ko_deps = [":charger_class", ":adapter_class",
+                         ":mtk_charger_framework", ":bq28z610"],
+          %s)
+          ''' % (copts, copts, copts)
+          build.write_text(b)
+          print("BUILD.bazel patched")
+          # --- drivers/misc/BUILD.bazel (new, simtray)
+          (root / "drivers/misc/BUILD.bazel").write_text('''load("//build/bazel_mgk_rules:mgk_ddk_ko.bzl", "define_mgk_ddk_ko")
+          load("@mgk_info//:kernel_version.bzl", "kernel_version",)
+
+          package(
+              default_visibility = [
+                  "//visibility:public",
+              ],
+          )
+
+          filegroup(
+              name = "ddk_kconfigs",
+              srcs = glob([
+                  "**/Kconfig",
+              ]),
+          )
+
+          filegroup(
+              name = "ddk_src",
+              srcs = glob([
+                  "**/Makefile",
+                  "**/Kbuild",
+                  "**/*.c",
+                  "**/*.h",
+                  "*.h",
+              ]),
+          )
+
+          # rembrandt port batch 2 (from ProjectRembrandt 5.10 tree)
+          define_mgk_ddk_ko(
+              name = "simtray",
+              srcs = ["simtray.c"],
+              includes = ["."],
+          )
+          ''')
+          # --- charger_class.h/.c: Xiaomi cp ops (5.10 extension)
+          ch = root / "drivers/power/supply/charger_class.h"
+          t = ch.read_text()
+          anchor = "\tint (*get_property)(struct charger_device *dev,\n\t\t\t    enum charger_property prop,\n\t\t\t    union charger_propval *val);\n};"
+          assert anchor in t
+          t = t.replace(anchor, anchor[:-2] + """
+              /* rembrandt/Xiaomi charge-pump ops (appended, batch 2) */
+              int (*is_bypass_enabled)(struct charger_device *dev, bool *en);
+              int (*cp_set_mode)(struct charger_device *dev, int value);
+              int (*cp_device_init)(struct charger_device *dev, int value);
+              int (*cp_get_vbatt)(struct charger_device *dev, u32 *vbatt);
+              int (*cp_get_ibatt)(struct charger_device *dev, u32 *ibatt);
+              int (*cp_enable_adc)(struct charger_device *dev, bool en);
+              int (*cp_get_bypass_support)(struct charger_device *dev, bool *enabled);
+          };""", 1)
+          t = t.replace("extern struct charger_device *get_charger_by_name(",
+              """extern int charger_dev_is_bypass_enabled(struct charger_device *dev, bool *en);
+          extern int charger_dev_cp_set_mode(struct charger_device *dev, int value);
+          extern int charger_dev_cp_device_init(struct charger_device *dev, int value);
+          extern int charger_dev_cp_get_vbatt(struct charger_device *dev, u32 *vbatt);
+          extern int charger_dev_cp_get_ibatt(struct charger_device *dev, u32 *ibatt);
+          extern int charger_dev_cp_enable_adc(struct charger_device *dev, bool en);
+          extern int charger_dev_cp_get_bypass_support(struct charger_device *dev, bool *en);
+          extern struct charger_device *get_charger_by_name(""", 1)
+          ch.write_text(t)
+          cc = root / "drivers/power/supply/charger_class.c"
+          cc.write_text(cc.read_text() + """
+          /* rembrandt/Xiaomi charge-pump wrappers (batch 2) */
+          int charger_dev_is_bypass_enabled(struct charger_device *dev, bool *en)
+          {
+              if (dev && dev->ops && dev->ops->is_bypass_enabled)
+                  return dev->ops->is_bypass_enabled(dev, en);
+              return -EOPNOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_is_bypass_enabled);
+          int charger_dev_cp_set_mode(struct charger_device *dev, int value)
+          {
+              if (dev && dev->ops && dev->ops->cp_set_mode)
+                  return dev->ops->cp_set_mode(dev, value);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_cp_set_mode);
+          int charger_dev_cp_device_init(struct charger_device *dev, int value)
+          {
+              if (dev && dev->ops && dev->ops->cp_device_init)
+                  return dev->ops->cp_device_init(dev, value);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_cp_device_init);
+          int charger_dev_cp_get_vbatt(struct charger_device *dev, u32 *vbatt)
+          {
+              if (dev && dev->ops && dev->ops->cp_get_vbatt)
+                  return dev->ops->cp_get_vbatt(dev, vbatt);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_cp_get_vbatt);
+          int charger_dev_cp_get_ibatt(struct charger_device *dev, u32 *ibatt)
+          {
+              if (dev && dev->ops && dev->ops->cp_get_ibatt)
+                  return dev->ops->cp_get_ibatt(dev, ibatt);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_cp_get_ibatt);
+          int charger_dev_cp_enable_adc(struct charger_device *dev, bool en)
+          {
+              if (dev && dev->ops && dev->ops->cp_enable_adc)
+                  return dev->ops->cp_enable_adc(dev, en);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_cp_enable_adc);
+          int charger_dev_cp_get_bypass_support(struct charger_device *dev, bool *en)
+          {
+              if (dev && dev->ops && dev->ops->cp_get_bypass_support)
+                  return dev->ops->cp_get_bypass_support(dev, en);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(charger_dev_cp_get_bypass_support);
+          """)
+          # --- adapter_class.h/.c: set_cap_xm (Xiaomi)
+          ah = root / "drivers/power/supply/adapter_class.h"
+          t = ah.read_text()
+          anchor = "\tint (*exit_mode)(struct adapter_device *dev);\n};"
+          assert anchor in t
+          t = t.replace(anchor, "\tint (*exit_mode)(struct adapter_device *dev);\n\tint (*set_cap_xm)(struct adapter_device *dev, enum adapter_cap_type type, int mV, int mA);\n};", 1)
+          t = t.replace("#endif /*LINUX_POWER_ADAPTER_CLASS_H*/",
+              "extern int adapter_dev_set_cap_xm(struct adapter_device *dev, enum adapter_cap_type type, int mV, int mA);\n#endif /*LINUX_POWER_ADAPTER_CLASS_H*/", 1)
+          ah.write_text(t)
+          ac = root / "drivers/power/supply/adapter_class.c"
+          ac.write_text(ac.read_text() + """
+          int adapter_dev_set_cap_xm(struct adapter_device *dev,
+              enum adapter_cap_type type, int mV, int mA)
+          {
+              if (dev && dev->ops && dev->ops->set_cap_xm)
+                  return dev->ops->set_cap_xm(dev, type, mV, mA);
+              return -ENOTSUPP;
+          }
+          EXPORT_SYMBOL(adapter_dev_set_cap_xm);
+          """)
+          print("v5 patches applied")
+          PYEOF
+            grep -c 'drivers/power/supply:tc_' kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl || true
+            grep -n 'sc8551\|simtray' kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl
           fi
           mkdir -p "$RUNNER_TEMP/tmp"
           TMPDIR="$RUNNER_TEMP/tmp" KVER="$KVER" \
