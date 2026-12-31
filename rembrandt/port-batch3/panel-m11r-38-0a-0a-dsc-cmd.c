@@ -136,7 +136,7 @@ static void lcm_dcs_write(struct lcm *ctx, const void *data, size_t len)
 		ret = mipi_dsi_generic_write(dsi, data, len);
 	if (ret < 0) {
 		dev_err(ctx->dev, "error %zd writing seq: %ph\n", ret, data);
-		ctx->error = ret;
+		ctx->error = (int)ret;
 	}
 }
 
@@ -150,8 +150,8 @@ __attribute__((unused)) static int lcm_dcs_read(struct lcm *ctx, u8 cmd, void *d
 
 	ret = mipi_dsi_dcs_read(dsi, cmd, data, len);
 	if (ret < 0) {
-		dev_err(ctx->dev, "error %d reading dcs seq:(%#x)\n", ret, cmd);
-		ctx->error = ret;
+		dev_err(ctx->dev, "error %zd reading dcs seq:(%#x)\n", ret, cmd);
+		ctx->error = (int)ret;
 	}
 
 	return ret;
@@ -663,7 +663,7 @@ static int lcm_unprepare(struct drm_panel *panel)
 	return 0;
 }
 
-static bool lcm_panel_is_p0()
+static bool lcm_panel_is_p0(void)
 {
 	return false;
 }
@@ -1524,8 +1524,7 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	ctx->dev = dev;
 	dsi->lanes = 4;
 	dsi->format = MIPI_DSI_FMT_RGB888;
-	dsi->mode_flags = MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_EOT_PACKET
-			 | MIPI_DSI_CLOCK_NON_CONTINUOUS;
+	dsi->mode_flags = MIPI_DSI_MODE_LPM | MIPI_DSI_CLOCK_NON_CONTINUOUS;
 
 	backlight = of_parse_phandle(dev->of_node, "backlight", 0);
 	if (backlight) {
