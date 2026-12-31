@@ -288,7 +288,7 @@ jobs:
           b = build.read_text()
           # mt6375-charger: Transsion source -> in-tree MTK source
           pat = re.compile(r'(name = "mt6375-charger",\n    srcs = \[\n)        "transsion/mt6375-charger\.c",\n(    \],\n    hdrs = \[\n)(?:        "transsion/[^"]+",\n)+(    \],\n    includes = \[\n)        "\.",\n        "transsion",\n(    \],\n    ko_deps = \[\n)        ":tc_charger_class",\n(    \],)')
-          b2, n = pat.subn(r'\g<1>        "mt6375-charger.c",\n\g<2>        "charger_class.h",\n        "mtk_charger.h",\n        "mtk_chg_type_det.h",\n\g<3>        ".",\n\g<4>        ":charger_class",\n        ":mtk_chg_type_det",\n\g<5>', b, count=1)
+          b2, n = pat.subn(r'\g<1>        "mt6375-charger.c",\n\g<2>        "charger_class.h",\n        "mtk_charger.h",\n        "mtk_chg_type_det.h",\n        "adapter_class.h",\n        "mtk_charger_algorithm_class.h",\n        "mtk_smartcharging.h",\n\g<3>        ".",\n\g<4>        ":charger_class",\n        ":mtk_chg_type_det",\n\g<5>', b, count=1)
           assert n == 1, "mt6375 block shape"
           b = b2
           # mtk_battery_manager: drop tc_common_class ko_dep (stubs now)
@@ -314,14 +314,16 @@ jobs:
               name = "sc8551",
               srcs = ["mediatek/sc8551.c"],
               hdrs = ["mediatek/sc8551.h", "mediatek/sc8561_reg.h",
-                      "charger_class.h", "mtk_charger.h"],
+                      "charger_class.h", "mtk_charger.h", "adapter_class.h",
+                      "mtk_charger_algorithm_class.h", "mtk_smartcharging.h"],
               includes = [".", "mediatek"],
               ko_deps = [":charger_class"],
           %s)
           define_mgk_ddk_ko(
               name = "bq28z610",
               srcs = ["mediatek/bq28z610.c"],
-              hdrs = ["mediatek/bq28z610.h", "mtk_battery.h", "mtk_gauge.h"],
+              hdrs = ["mediatek/bq28z610.h", "mtk_battery.h", "mtk_gauge.h",
+                      "mtk_battery_daemon.h"],
               includes = [".", "mediatek"],
               ko_deps = [":mtk_battery_manager"],
           %s)
@@ -330,7 +332,8 @@ jobs:
               srcs = ["mediatek/pd_cp_manager.c"],
               hdrs = ["mediatek/pd_cp_manager.h", "mediatek/sc8561_reg.h",
                       "mediatek/bq28z610.h", "mediatek/pmic_voter.h",
-                      "charger_class.h", "mtk_charger.h", "adapter_class.h"],
+                      "charger_class.h", "mtk_charger.h", "adapter_class.h",
+                      "mtk_charger_algorithm_class.h", "mtk_smartcharging.h"],
               includes = [".", "mediatek"],
               ko_deps = [":charger_class", ":adapter_class",
                          ":mtk_charger_framework", ":bq28z610"],
