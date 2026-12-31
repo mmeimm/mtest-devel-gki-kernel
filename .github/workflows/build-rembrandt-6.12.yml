@@ -490,6 +490,23 @@ jobs:
               "$port_base/inject.py" -o /tmp/inject-batch3.py
             python3 /tmp/inject-batch3.py
             grep -n 'panel-m11r\|fts_touch_spi' kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl
+            # v7 board port batch 4: mtk_mm_heap + mtk-mmc-autok from 5.10
+            # (rembrandt/port-batch4/). gpu_plaid/mi-memory are Xiaomi
+            # private info/game-monitor interfaces, no 5.10 source, not
+            # boot-critical: intentionally skipped (see TODO.md).
+            port_base="https://raw.githubusercontent.com/mmeimm/mtest-devel-gki-kernel/main/rembrandt/port-batch4"
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$port_base/mtk_mm_heap.c" \
+              -o kernel_device_modules-6.12/drivers/dma-buf/heaps/mtk_mm_heap.c
+            for f in mtk-mmc-autok.c mtk-mmc-autok.h; do
+              curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+                "$port_base/$f" \
+                -o "kernel_device_modules-6.12/drivers/mmc/host/$f"
+            done
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$port_base/inject.py" -o /tmp/inject-batch4.py
+            python3 /tmp/inject-batch4.py
+            grep -n 'mtk_mm_heap\|mtk-mmc-autok' kernel_device_modules-6.12/kernel/kleaf/x6871_modules.bzl
           fi
           mkdir -p "$RUNNER_TEMP/tmp"
           TMPDIR="$RUNNER_TEMP/tmp" KVER="$KVER" \
