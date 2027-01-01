@@ -216,6 +216,12 @@ struct bq_fg_chip {
 	struct power_supply *fg_psy;
 	struct power_supply *batt_psy;
 	struct power_supply_desc fg_psy_d;
+	/* 6.12: no mediatek,battery_manager DT node on rembrandt, so
+	 * mtk_battery_manager never probes and nobody registers the
+	 * "battery" psy Android reads. Register it here (see
+	 * fg_init_psy) unless one already exists. */
+	struct power_supply *battery_psy;
+	struct power_supply_desc battery_psy_d;
 
 	u8 digest[RANDOM_CHALLENGE_LEN_MAX];
 	bool authenticate;
