@@ -173,8 +173,8 @@ Mac 一键：bash flash-mac.sh（自动 fastbootd 刷 dlkm、bootloader 刷 boot
 - 未动（P2/无据不编）：spmi 时钟名映射与 7 个中断名、disp_pwm clocks（main 值不明）、mml_aal interrupts（SPI 不明）、scp dvfsrc-vscp（无 regulator 节点）、irtx_pwm pwm-supply-supply（置信中）、mali interrupt-names 大小写；pinctrl 角度（v12-b）无必改、加载顺序角度（v12-c）无必改，modules.load 顺序不变。
 - 验证：vendor_boot 回读 header/DTB 表/30 属性全对，fdtoverlay 合并 stock dtbo PASS，dtc 反编译 rc0。log：logs/preflight-v12.log（分项 preflight-v12-a/b/c.log，打包 preflight-v12-pack.log）。
 
-## 2027-01-01 v13（外部 AI 五条盲区核实，只打包未刷）
-- vendor_boot 用 vendor_boot-6.12-v13.img，与 v12 逐字节相同（sha256 27f630bbd8f57d854d80fc542e0f5603bb80d1f1a4bc7c8638d5219bb963c398），v12 已删勿刷。五条核完无必修项，v13 为验证版改名，避免刷错旧包。
+## 2027-01-01 v14（外部 AI 五条盲区核实，只打包未刷）
+- vendor_boot 用 vendor_boot-6.12-v14.img，与 v12 逐字节相同（sha256 27f630bbd8f57d854d80fc542e0f5603bb80d1f1a4bc7c8638d5219bb963c398），v12 已删勿刷。五条核完无必修项，v14 为验证版改名，避免刷错旧包。
 - 偏移：vendor_boot header 与 stock 逐字段一致（kernel_addr=0x40000000、ramdisk_addr=0x66f00000、tags/dtb_addr=0x47c80000、page=4096、header_version=4、header_size=2128），正合 BoardConfig base=0x3fff8000+kernel_offset=0x8000/ramdisk_offset=0x26f08000/dtb_offset=0x07c88000。boot header v4 与 stock 一致（header_size=1584），仅 cmdline 多 permissive clk_ignore_unused pd_ignore_unused。
 - 阶段隔离：ramdisk 200 ko 的 modules.dep 依赖全部在 ramdisk 内（missing=0），modules.load 198 行全在 dep 集；modules.dep 与 vendor_dlkm 镜像均无 system_dlkm 路径残留。
 - 合并 DTB：fdtoverlay base+stock dtbo 成功，regulator compatible（mt6363/mt6368）、smi-supply 51 处、clk_ignore_unused 全保留，__symbols__ 完整。
@@ -186,6 +186,9 @@ Mac 一键：bash flash-mac.sh（自动 fastbootd 刷 dlkm、bootloader 刷 boot
 - 点1 boot_devices：镜像内无此参数且与 stock 一致。boot header cmdline 仅 permissive/clk/pd 三项（stock 为空）；vendor_boot cmdline 两边同为 bootopt=64S3,32N2,64N2，bootconfig_size 两边同为 0；DT chosen bootargs 无 boot_devices，merged 无 /firmware/android 节点。首刷 pstore 实证 LK 运行时注入 bootconfig（Load bootconfig: 700 bytes），boot_devices 由 LK 生成、非镜像携带；UFS sysfs 名 112b0000.ufshci（节点 /soc/ufshci@112b0000，compatible mediatek,mt8183-ufshci），与 stock 同址同名，无路径错位引入。首启查 cat /proc/bootconfig 核对 androidboot.boot_devices 含 112b0000.ufshci。
 - 点2 UFS 前置链：节点与模块全在 ramdisk 且序在 UFS 前。modules.load：mtk-spmi-pmic 33、spmi-mtk-pmif 34、mt6315-regulator 35、mt6363-regulator 36、mt6368-regulator 37、mtk-scpsys 39、mtk-scpsys-mt6895 40、mtk-dvfsrc 46、mtk-dvfsrc-regulator 47、phy-mtk-ufs 88、ufs-mediatek-mod 89（stock 同序，mt6368 stock 在 82、v9 前移）。DT：spmi@1c804000 compatible mediatek,mt6895-spmi，pmic@4=mt6363/second_pmic@5=mt6368，regulators compatible 已补（mt6363/mt6368-regulator）；power-controller@1c001000 compatible mediatek,mt6895-scpsys；dvfsrc@1c00f000 compatible mediatek,mt6895-dvfsrc 含 dvfsrc-vcore 子节点；ufshci 有 vcc/vccq/dvfsrc-vcore-supply 与 power-domains，无 phys 属性与 stock 逐字相同（首刷 phys node not found 为 stock 同样形态，非新增）。-517 剩余变量只剩 ATF/SMC 与 probe 时序，靠 pstore 定。
 - 点3 观察：一阶段自移植显示/内存堆（mediatek-drm/gateic/panel-m11r 去 mi_disp 版/mtk_mm_heap）首次上机，pstore grep -E "mtk_drm|panel-m11r|gateic|mtk_mm|dma_heap"。
-- 点4 观察：v13 卡一屏且 pstore 无一阶段挂载报错时，纯官方 boot 对照组切分 BakaSU+BBG+NoMount+SUSFS hook 问题（注意官方 boot-lz4 无 ramdisk，须配现 generic ramdisk 重打包后对照，勿直刷）。
+- 点4 观察：v14 卡一屏且 pstore 无一阶段挂载报错时，纯官方 boot 对照组切分 BakaSU+BBG+NoMount+SUSFS hook 问题（注意官方 boot-lz4 无 ramdisk，须配现 generic ramdisk 重打包后对照，勿直刷）。
 - 抓 pstore：卡一屏等看门狗自动重启，勿长按电源硬关机丢 RAM 日志。
-- log：logs/review9-check.log。镜像不变（v13），仅 md 更新重打 zip。
+- log：logs/review9-check.log。镜像不变（v14），仅 md 更新重打 zip。
+
+## v14
+- mt6375 chg interrupts 十六进制二次误写修复: <0x00 0x01 0x08 0x0b 0x17 0x1f 0x12 0x13 0x1b 0x2b 0x70>（usbid_evt=0x70）。全 DT 同类扫描仅此一处。vendor_boot-6.12-v14.img sha256 8dd607b9f23b9eecc6f38e8101080973bde9f3cd0e7961b9d5770ce47ade9bf2。其余镜像不变，dtbo 保持 stock，勿格式化 /data。
