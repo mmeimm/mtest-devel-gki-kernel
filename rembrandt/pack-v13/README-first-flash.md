@@ -1,3 +1,79 @@
+# rembrandt 6.12 首刷包 v15（2027-01-02，只打包未刷）
+
+## v15 总览（当前唯一刷法，历史节在文末勿照执行）
+
+刷 4 件（a 槽）：
+
+| 文件 | 大小 | sha256 |
+|---|---|---|
+| boot-6.12-bakasu-v3.img | 67108864 | a43d8901d81bd4f4220a2b220bcad1d40171fbac29cb4b308369d4c04b6186ca |
+| vendor_boot-6.12-v15.img | 67108864 | 6b4de292c4e0547118c5b29fe1f108b8f06392308bb5a838aeb8a2069bb6cc73 |
+| vendor_dlkm.img | 47943680 | 7c4151f54bf6a24da25d23ab5f9ead83e1c55e8e67ae0a2c6317ed611325877a |
+| odm_dlkm.img | 1515520 | 9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4 |
+
+不刷：dtbo（保持 stock，自编 dtbo 黑屏已撤销）、vbmeta 三件套、system/product/vendor。勿格式化 /data。
+已知缺失：快充不启动、DC 调光无、camera 传感器/指纹/功放（tfa9874）未 port。root 为 BakaSU，selinux permissive。
+
+### 前提（缺一停，不要刷）
+1. 当前槽 a、bootloader 已解锁、snapshot-update-status=none（脚本预检会查，不对自动停）。
+2. vbmeta_a flags=3（verification+verity disabled）：四件镜像无 AVB footer，全靠它跳过校验。
+   禁止恢复原厂 vbmeta、禁止重新上锁后开机，否则四件全拒。校验法（现系统 root shell）：
+   `dd if=/dev/block/by-name/vbmeta_a of=/sdcard/vbmeta_a.img bs=4096 count=1` 后
+   `python3 -c "import struct;d=open('/sdcard/vbmeta_a.img','rb').read();print(d[:4],struct.unpack_from('>I',d,120)[0])"`
+   输出须为 `b'AVB0' 3`（flags 在 vbmeta header 偏移 120；本地 stock vbmeta_a 实测同法得 3）。
+3. 逻辑分区尺寸：vendor_dlkm_a 扩到 67108864、odm_dlkm_a 扩到 4194304（fastbootd 里
+   resize-logical-partition；已扩容则跳过）。脚本预检会自动查尺寸、不足先 resize 再刷。
+4. 先备份（现系统 root shell，至少 boot_a/vendor_boot_a/dtbo_a/vbmeta 三件套/两 dlkm 的 a 槽原镜像）。
+
+### 刷序（Tian 定版，脚本与本文一致）
+Mac 一键：`bash flash-mac.sh`（本地先验文件+SHA256SUMS，再进 fastbootd 预检
+current-slot/unlocked/is-userspace/snapshot-update-status/partition-size 并按需 resize；
+任一失败非零退出、不 reboot）。手动等价顺序：
+1. fastbootd 预检 + resize（见前提 1/3，`adb reboot fastboot` 进入，is-userspace 须 yes）。
+2. bootloader（`fastboot reboot bootloader`）：`fastboot flash boot_a boot-6.12-bakasu-v3.img`、
+   `fastboot flash vendor_boot_a vendor_boot-6.12-v15.img`。
+3. fastbootd（`fastboot reboot fastboot`）：`fastboot flash vendor_dlkm_a vendor_dlkm.img`、
+   `fastboot flash odm_dlkm_a odm_dlkm.img`。
+4. `fastboot reboot`。
+中途失败不要重启进系统：boot 已刷而 dlkm 未刷（或反之）是不成套半刷态，停在 fastboot 补齐或回滚。
+
+### v15 修了什么（相对 v14，证据 logs/preflight-v15-*.log）
+- DT base 纯加/前置 compatible（旧名保留）：usb_boost_manager 前置 mediatek,mt6895-usb-boost
+  + mediatek,usb-boost；mt_soc_offload_common 加 mediatek,mt-soc-offload-common；
+  vdec/venc 加 generic mediatek,vcodec-dec/enc；jpgdec0 加 mediatek,jpgdec；
+  imgsys_fw 加 mediatek,imgsys-isp71。另加 25 条连字符双胞胎属性（gpueb/mmlsys_config/
+  protected-memory-allocator/pd_adapter/emimpu/spmi_pmif_mpu，值 raw 抄下划线版）。
+  **vcodec generic 与 imgsys-isp71 的 match-data 是否适配 mt6895 待实机 probe log 验证**
+  （dmesg 查 vcodec/imgsys/jpgdec/usb_boost probe 成功或报错；不适配再走 CI 补 mt6895 变体）。
+- vendor_boot vendor ramdisk table entry 补写（size=ramdisk_size、offset=0、type=1 PLATFORM；
+  v14 该段全零与 header 矛盾）。ramdisk 与 v14 逐字节相同。
+- boot 零填充至 67108864（覆写分区尾旧 AVB footer 残留），kernel/ramdisk/cmdline 不变，故升名 v3。
+- vendor_dlkm modules.load 删 trusted_mem.ko（与 tmem_ffa 重复导出 18 符号、必加载失败）、
+  删 rust_binder.ko（2 符号被 bakasu 内核裁掉、必 unknown symbol；C 版 binder 内建不受影响）；
+  modules.softdep 删 4 条悬空（mediatek-drm 旧名、mt6687-core、mt6397、memory_group_manager）。
+- flash-mac.sh 加全套预检/resize/失败即停；本文顶部重写，旧顺序/旧文件名只在历史节。
+
+### 首启验收 + 观察清单
+进桌面、触控、Wi-Fi、充电/电量（慢充预期）、亮度、声音、基带、重启再进。
+抓 log：`adb logcat -d > logcat.txt`；`adb shell dmesg > dmesg.txt`。
+- **thermal**：thermal-ntc1-3/tsx 四热区仍无传感器驱动（DT 未改，无 io-channels 依据不编值）；
+  查 HyperOS thermal HAL 是否 crash-loop：`adb logcat -d | grep -i thermal` 看反复重启/报错，
+  `adb shell cat /sys/class/thermal/thermal_zone*/type` 与 temp 对照。
+- vcodec/imgsys/jpgdec/usb_boost/offload probe（见上 match-data 待验证）；视频硬解、JPEG、USB 带宽 boost。
+- 卡一屏等看门狗自动重启抓 pstore，勿长按电源硬关机丢 RAM 日志；挂 /data 失败勿格式化。
+
+### 回滚（模式写明）
+1. bootloader：`fastboot flash boot_a boot_a.img`、`fastboot flash vendor_boot_a vendor_boot_a.img`（备份）。
+2. fastbootd（`fastboot reboot fastboot`）：`fastboot flash vendor_dlkm_a vendor_dlkm_a.img`、
+   `fastboot flash odm_dlkm_a odm_dlkm_a.img`（备份）；shrink 回 19460096/348160 可选
+   （被拒可保留扩容尺寸，刷原镜像也能开机）。dtbo/vbmeta 本包未动，无需回滚。
+3. `fastboot reboot`。
+
+<!-- V15-HISTORY-BELOW -->
+# 历史记录（v14 及以前，勿照执行）
+
+> 以下全部是旧版本记录，文件名/sha/顺序多已过期或撤销，只作溯源。当前刷法只看本文顶部 v15 总览。
+
 # rembrandt 6.12 首刷包（2027-01-01）
 
 刷 4 件：boot-6.12-bakasu-v2.img / vendor_boot-6.12-v8.img / vendor_dlkm.img / odm_dlkm.img
@@ -47,8 +123,8 @@ boot 改用 boot-6.12-bakasu.img（6.12.92-android16-6 + BakaSU/SUSFS/BBG/NoMoun
 
 ## 首刷失败修复（2027-01-01）
 卡一屏根因：stock DT regulators 节点无 compatible，6.12 mtk-spmi-pmic 不创建 mt6363/6368 regulator 设备，UFS vcc(VEMC) 永远 -EPROBE_DEFER，分区超时 panic。
-修复：新增 dtbo-6.12.img（stock overlay + 两个 regulators compatible），刷 dtbo_a。boot 用 boot-6.12-bakasu.img（上次误刷 permissive 版）。
-顺序：fastboot flash dtbo_a dtbo-6.12.img（bootloader），其余同前。回滚 dtbo_a 刷备份 dtbo_a.img。
+修复：新增 dtbo-6.12.img（stock overlay + 两个 regulators compatible），刷 dtbo_a。【已撤销：刷后黑屏，勿刷 dtbo，见二刷修正】boot 用 boot-6.12-bakasu.img（上次误刷 permissive 版）。
+顺序：~~fastboot flash dtbo_a dtbo-6.12.img~~【已撤销，勿执行】，其余同前。回滚 dtbo_a 刷备份 dtbo_a.img。
 
 ## 2027-01-01 二刷修正（dtbo 黑屏）
 - dtbo-6.12.img 刷后黑屏，**不要再刷它**，dtbo_a 恢复 stock 备份 dtbo_a.img。
@@ -174,7 +250,7 @@ Mac 一键：bash flash-mac.sh（自动 fastbootd 刷 dlkm、bootloader 刷 boot
 - 验证：vendor_boot 回读 header/DTB 表/30 属性全对，fdtoverlay 合并 stock dtbo PASS，dtc 反编译 rc0。log：logs/preflight-v12.log（分项 preflight-v12-a/b/c.log，打包 preflight-v12-pack.log）。
 
 ## 2027-01-01 v14（外部 AI 五条盲区核实，只打包未刷）
-- vendor_boot 用 vendor_boot-6.12-v14.img，与 v12 逐字节相同（sha256 27f630bbd8f57d854d80fc542e0f5603bb80d1f1a4bc7c8638d5219bb963c398），v12 已删勿刷。五条核完无必修项，v14 为验证版改名，避免刷错旧包。
+- （本节原称 v14，实为 v13 改名版：与 v12 逐字节相同，sha256 27f630bb…c398，已删勿刷。真 v14 是文末 mt6375 chg interrupts 修复版 sha256 8dd607b9…bf2，亦已被 v15 取代。）五条核完无必修项。
 - 偏移：vendor_boot header 与 stock 逐字段一致（kernel_addr=0x40000000、ramdisk_addr=0x66f00000、tags/dtb_addr=0x47c80000、page=4096、header_version=4、header_size=2128），正合 BoardConfig base=0x3fff8000+kernel_offset=0x8000/ramdisk_offset=0x26f08000/dtb_offset=0x07c88000。boot header v4 与 stock 一致（header_size=1584），仅 cmdline 多 permissive clk_ignore_unused pd_ignore_unused。
 - 阶段隔离：ramdisk 200 ko 的 modules.dep 依赖全部在 ramdisk 内（missing=0），modules.load 198 行全在 dep 集；modules.dep 与 vendor_dlkm 镜像均无 system_dlkm 路径残留。
 - 合并 DTB：fdtoverlay base+stock dtbo 成功，regulator compatible（mt6363/mt6368）、smi-supply 51 处、clk_ignore_unused 全保留，__symbols__ 完整。
