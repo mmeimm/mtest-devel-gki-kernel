@@ -1,0 +1,20 @@
+=== v14: mt6375 chg interrupts hex-rewrite fix ===
+v13 sha256 27f630bbd8f57d854d80fc542e0f5603bb80d1f1a4bc7c8638d5219bb963c398
+same-class scan hits [('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 3, '0xb', '0x11'), ('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 4, '0x17', '0x23'), ('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 5, '0x1f', '0x31'), ('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 6, '0x12', '0x18'), ('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 7, '0x13', '0x19'), ('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 8, '0x1b', '0x27'), ('/soc/i2c@11280000/mt6375@34/chg', 'interrupts', 9, '0x2b', '0x43')]
+before interrupts ['0x0', '0x1', '0x8', '0x11', '0x23', '0x31', '0x18', '0x19', '0x27', '0x43', '0x112']
+after interrupts ['0x0', '0x1', '0x8', '0xb', '0x17', '0x1f', '0x12', '0x13', '0x1b', '0x2b', '0x70'] names b'fl_pwr_rdy\x00fl_detach\x00fl_vbus_ov\x00fl_chg_tout\x00fl_wdt\x00fl_bc12_dn\x00fl_aicc_done\x00fl_pe_done\x00fl_batpro_done\x00adc_vbat_mon_ov\x00usbid_evt\x00'
+DT diff [('/soc/i2c@11280000/mt6375@34/chg', 'interrupts')]
+RUN dtc -I dtb -O dts -o /home/hatch/workspace/rembrandt-linux73/work-pack/v14-pack/base-v14.dts /home/hatch/workspace/rembrandt-linux73/work-pack/v14-pack/base-v14.dtb rc 0  must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v14-pack/base-v14.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+RUN fdtoverlay -i /home/hatch/workspace/rembrandt-linux73/work-pack/v14-pack/base-v14.dtb -o /home/hatch/workspace/rembrandt-linux73/work-pack/v14-pack/merged-v14.dtb /home/hatch/workspace/rembrandt-linux73/stock/rembrandt-stock.dtb rc 0 
+merged OK chg interrupts + regulator compatible retained
+v14 sha256 8dd607b9f23b9eecc6f38e8101080973bde9f3cd0e7961b9d5770ce47ade9bf2 dtb_size 335337 ramdisk unchanged a628ef7ef27ba5ee7329f6e48379138dab27d4da07d4f6b16fa75f00bdc8d1ce
+removed vendor_boot-6.12-v13.img
+SHA256SUMS:
+35f38dfa1c955fd2ebe5df73f0617ceed72f7f32b827fb099f7d185a3b4b3c14  boot-6.12-bakasu-v2.img
+8dd607b9f23b9eecc6f38e8101080973bde9f3cd0e7961b9d5770ce47ade9bf2  vendor_boot-6.12-v14.img
+dbbaab2dd97e863b81266c1e3cc5c3b5e4e5462917989dac76b380f3da6c06b1  vendor_dlkm.img
+9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4  odm_dlkm.img
+
+zip sha256 5fb00cb6aba6d26c492410360b7e61e4b138b6640e17f45bf1188d084550bed2 size 82119760
+ALL CHECKS PASS (no flashing)
