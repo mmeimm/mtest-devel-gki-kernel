@@ -1,0 +1,39 @@
+v9 preflight 2027-01-01
+DT: v8 已补属性多处十六进制误写错值(dramc/mml_aal/spmi irq-event-en/cq_dma clocks/auxadc isink)已改回十进制原值; mmqos commons/larbs-supply 补; SCP/VCP/CCCI/音频/clkbuf/mml 连字符双胞胎补; APU iommu genpd domain39 无效 power-domains 删除. 详 preflight-v9-dt.log
+load: 顺序与 stock 零逆序; 删 clk-disable-unused+mtk-pm-domain-disable-unused(一阶段关151时钟, clk_ignore_unused 管不住 MTK 模块); mt6368-regulator 前移至 mt6363 后; zsmalloc/zram 交换. 首刷 log 216 类错误逐组判定, 未修无一挡分区. 详 preflight-v9-load.log
+vermagic: 不挡加载. has_crcs 时 same_magic 跳过整个 release 段只比尾巴 SMP preempt mod_unload modversions aarch64, 543 ko 全带 __versions, 尾巴与 bakasu 内核逐字节一致. 无需 CI 对齐. 详 preflight-v9-vermagic.log
+pack: vendor_boot-6.12-v9.img sha256 7d75602978e8b37c92c6c80ab3ace556c2f9a54f2a272fb63cc6187398a07f60, dtb_size=334667 header_size=2128 entry offset=64, fdtoverlay 合并 stock dtbo PASS, modules.load 198 dep 闭包 PASS. zip sha256 356769ad575c7e87528bb5eec9f8ca4a8bf05a78f37fee05ef96f100ed99b70f. 详 preflight-v9-pack.log
+未刷机. 待实机刷 v9 抓 pstore.
+v10 preflight 2027-01-01
+A DT/phandle/bootconfig: phandle 2937 refs base/3152 merged 全通无悬空; 新查 compat 名字对不上4处 disp-SPR大小写/disp-pwm少0/scp_dvfs下划线/APU iommu缺apu-power连字符, 已修. cmdline/bootconfig: boot permissive+clk/pd, chosen 双写, androidboot.hardware 仅 bootargs_ext 靠LK, 其余LK注入. 详 preflight-v10-a.log
+B ramdisk/alias/erofs: fstab对, 闭包515失败0, DT覆盖无新缺口; dlkm无SELinux标签+0770+etc空+无softdep, alias坏行3处同行, ramdisk/odm alias陈旧副本. 详 preflight-v10-b.log
+pack v10: vendor_boot-6.12-v10.img sha256 d1fe333d16e056c2a98404e630186c47718df223c9fe8a79d91d8bb9384f1ba0; vendor_dlkm dbbaab2dd97e863b81266c1e3cc5c3b5e4e5462917989dac76b380f3da6c06b1; odm_dlkm 9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4; zip 9544b3065a8f947135f2f69ffd71f24033a49d7d865051d4b025c0e74315abe6. dlkm权限755/644+build.prop+depmod重生成+标签vendor_file/vendor_configs_file, ramdisk alias/softdep重生成. 详 preflight-v10-pack.log
+未刷机. 待实机刷 v10 抓 pstore.
+v11 preflight 2027-01-01
+A 未定案定案: snd_scp_ultra/snd_audio_dsp compatible 下划线改连字符已修; dsi_te 空格保留; slbc status=enable 保留. 详 preflight-v11-a.log
+B disabled/reserved: 真disabled仅2 stock本来如此 疑似应enable=0; reserved-memory 3动态节点与stock相同, 缺节点靠LK运行时补, 不新造. 详 preflight-v11-b.log
+C prop/firmware: ramdisk非ko 935项与stock逐字节相同无不一致; firmware=仅3ko/10条预期/vendor/firmware不挡开机. 详 preflight-v11-c.log
+pack v11: vendor_boot-6.12-v11.img sha256 ff1b3b122a6ef2b58cf6e972f5fa59b9fd00960024129ba8681cd20b8208ebbe; vendor_dlkm dbbaab2dd97e863b81266c1e3cc5c3b5e4e5462917989dac76b380f3da6c06b1; odm_dlkm 9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4; zip cdf17226de242690310532e70bb4cb88d5b290f91619f7e45392bcb414197516. 详 preflight-v11-pack.log
+未刷机. 待实机刷 v11 抓 pstore.
+v12 preflight 2027-01-01
+A irq/clk/reset/regulator 深挖: clocks/resets 解析全对; 真不一致为名字缺失/下划线 vs 连字符, P1 纯加双胞胎清单定案; spmi时钟/disp_pwm main/mml_aal SPI/scp dvfsrc-vscp 值不明列 P2 不编. 详 preflight-v12-a.log
+B pinctrl: 无必改. 详 preflight-v12-b.log
+C 顺序/deferred: 无必改, modules.load 不动; 可选删 3 条悬空 softdep 本轮 ramdisk 已删 (vendor_dlkm 副本未动). 详 preflight-v12-c.log
+pack v12: base DTB 纯加 30 属性 (mddriver/mmdvfs7/mdp/camisp+seninf/codec+auxadc/mmc+ufs/usb+xhci+extcon supply 双胞胎 + gce/usb/xhci interrupt-names), phandle 99/101/112/121/226/254/269/399 base/merged 一致, diff 审计 base+merged 恰 30=预期集, fdtoverlay stock dtbo PASS merged 1687 节点 regulator compatible 保留, ramdisk cpio 仅 modules.softdep 变 (删 clkbuf pre mt6687-core/mt6397, mtk_afe_external post mediatek-drm), header_size=2128 DTB entry offset=64.
+pack v12: vendor_boot-6.12-v12.img sha256 27f630bbd8f57d854d80fc542e0f5603bb80d1f1a4bc7c8638d5219bb963c398; vendor_dlkm dbbaab2dd97e863b81266c1e3cc5c3b5e4e5462917989dac76b380f3da6c06b1; odm_dlkm 9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4; boot 35f38dfa1c955fd2ebe5df73f0617ceed72f7f32b827fb099f7d185a3b4b3c14; zip 8211a20f7626d686a4d40013fee6a7d60c7e6548e1dd901b48c9ef7f6c32cd4f size 82118256. 详 preflight-v12-pack.log
+未刷机. 待实机刷 v12 抓 pstore.
+review8 external AI five blind spots, 2027-01-01
+1 offsets: vendor_boot stock vs v12 header identical addrs kernel=0x40000000 ramdisk=0x66f00000 tags/dtb=0x47c80000 page=4096 hv=4 hsize=2128; matches BoardConfig base 0x3fff8000 + 0x8000/0x26f08000/0x07c88000. boot hv4 hsize=1584 same as stock.
+2 isolation: ramdisk 200 ko modules.dep missing deps=0, load 198 all in dep set; no system_dlkm string in modules.dep or vendor_dlkm.img.
+3 merged DTB: fdtoverlay base-v12 + stock dtbo OK; mt6363/mt6368-regulator present, smi-supply x51, clk_ignore_unused present, __symbols__ present.
+4 reserved-memory identical to stock (3 dynamic nodes); no ramoops node either side (LK injects).
+5 fstab: no system_dlkm line; no boot_devices (same as stock); UFS /soc/ufshci@112b0000.
+result: no fix needed; v13 = v12 bytes renamed, package README/script/SHA256SUMS/zip updated. zip sha256 88f8e38714d76488140b5b72d8f0806f2eff3f1062f9d9d28c708c943f6ca9cf
+review9 external AI final 4 points, 2027-01-02
+1 boot_devices: boot cmdline stock='' ours='androidboot.selinux=permissive clk_ignore_unused pd_ignore_unused'; vendor_boot cmdline both 'bootopt=64S3,32N2,64N2', bootconfig_size both 0; DT chosen bootargs no boot_devices (ours +clk/pd_ignore_unused only); merged DT no /firmware/android node; ramdisk cpio boot_devices strings x13 identical stock/ours (init binary). First-flash pstore: 'Load bootconfig: 700 bytes 47 nodes' = LK runtime-generated; UFS sysfs 112b0000.ufshci, node /soc/ufshci@112b0000 compatible mediatek,mt8183-ufshci same as stock. No mismatch introduced; verify /proc/bootconfig on device.
+2 UFS chain modules.load (198 lines): mtk-spmi-pmic 33, spmi-mtk-pmif 34, mt6315-regulator 35, mt6363-regulator 36, mt6368-regulator 37, mtk-scpsys 39, mtk-scpsys-mt6895 40, mtk-scpsys-bringup 41, mtk-dvfsrc 46, mtk-dvfsrc-regulator 47, phy-mtk-ufs 88, ufs-mediatek-mod 89. Stock same order (mt6368 at 82, moved earlier v9).
+   DT merged: spmi@1c804000 mediatek,mt6895-spmi; pmic@4 mediatek,mt6363, second_pmic@5 mediatek,mt6368, regulators compatible mediatek,mt6363-regulator/mt6368-regulator; power-controller@1c001000 mediatek,mt6895-scpsys; dvfsrc@1c00f000 mediatek,mt6895-dvfsrc + dvfsrc-vcore child; ufshci vcc/vccq/dvfsrc-vcore-supply + power-domains present, no phys prop identical to stock.
+3 watchlist: first-stage self-ported disp/heap (mediatek-drm/gateic/panel-m11r/mtk_mm_heap) first on-device probe, pstore grep.
+4 watchlist: if stuck + no first-stage mount error, pure official boot control group to isolate BakaSU+BBG+NoMount+SUSFS (official boot-lz4 has no ramdisk, repack with current generic ramdisk first).
+pstore: wait watchdog auto-reboot, do not long-press power.
+result: no image fix; README watchlist appended, zip repacked.
