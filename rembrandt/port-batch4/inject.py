@@ -44,18 +44,21 @@ define_mgk_ddk_ko(
 mb = root / "drivers/mmc/host/BUILD.bazel"
 b = mb.read_text()
 if "mtk-mmc-autok" not in b:
-    b += '''
-# rembrandt port batch 4
-define_mgk_ddk_ko(
-    name = "mtk-mmc-autok",
-    srcs = ["mtk-mmc-autok.c"],
-    hdrs = glob(["**/*.h"]),
-    includes = ["."],
-    copts = [
-        "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat",
-        "-I$(DEVICE_MODULES_PATH)/include",
-    ],
-)
-'''
-    mb.write_text(b)
+    # clone mtk-mmc target attrs (cqhci.h include path etc, run33)
+    i = b.find('name = "mtk-mmc"')
+    assert i > 0
+    start = b.rfind("define_mgk_ddk_ko(", 0, i)
+    depth = 0
+    for j in range(start, len(b)):
+        if b[j] == "(":
+            depth += 1
+        elif b[j] == ")":
+            depth -= 1
+            if depth == 0:
+                block = b[start:j + 1]
+                break
+    print("mtk-mmc block:\n", block)
+    block = block.replace('name = "mtk-mmc"', 'name = "mtk-mmc-autok"', 1)
+    block = re.sub(r'srcs = \[[^\]]*\]', 'srcs = ["mtk-mmc-autok.c"]', block, count=1)
+    mb.write_text(b + "\n# rembrandt port batch 4\n" + block + "\n")
 print("batch4 BUILD targets appended")
