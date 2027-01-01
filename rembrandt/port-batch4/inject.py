@@ -59,6 +59,7 @@ if "mtk-mmc-autok" not in b:
                 break
     print("mtk-mmc block:\n", block)
     block = block.replace('name = "mtk-mmc"', 'name = "mtk-mmc-autok"', 1)
-    block = re.sub(r'srcs = \[[^\]]*\]', 'srcs = ["mtk-mmc-autok.c"]', block, count=1)
+    block = re.sub(r'srcs = \[[^\]]*\]', 'srcs = ["mtk-mmc-autok.c"]', block, count=1, flags=re.S)
+    block = block.replace('"mtk-mmc.h",', '"mtk-mmc.h",\n\t\t"mtk-mmc-autok.h",', 1)
     mb.write_text(b + "\n# rembrandt port batch 4\n" + block + "\n")
 print("batch4 BUILD targets appended")
