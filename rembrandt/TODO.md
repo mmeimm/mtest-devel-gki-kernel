@@ -257,3 +257,24 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
 
 ## v14
 - mt6375 chg interrupts hex-rewrite fix <0x00 0x01 0x08 0x0b 0x17 0x1f 0x12 0x13 0x1b 0x2b 0x70>, same-class DT scan only this node. vendor_boot-6.12-v14.img sha256 8dd607b9f23b9eecc6f38e8101080973bde9f3cd0e7961b9d5770ce47ade9bf2. Pending device flash + pstore.
+
+## v15（2027-01-02，只打包未刷）
+- 四分项 preflight（dt/binding/modules/ramdisk）必修全修：DT compat 双胞胎 6 节点
+  （usb_boost 前置 mt6895-usb-boost+usb-boost、offload、vdec/venc generic vcodec、
+  jpgdec、imgsys-isp71，旧名保留）+ 25 条连字符双胞胎属性；thermal-ntc/tsx 不改 DT
+  （无 io-channels 依据），README 观察 thermal HAL crash-loop。
+  vcodec generic/imgsys match-data 待实机 probe 验证。
+- vendor_boot ramdisk table entry 补写 {size=ramdisk_size, offset=0, type=1 PLATFORM}
+  （v14 全零）；ramdisk 与 v14 逐字节相同。vendor_boot-6.12-v15.img
+  sha256 6b4de292c4e0547118c5b29fe1f108b8f06392308bb5a838aeb8a2069bb6cc73。
+- boot 零填充至 67108864 升名 boot-6.12-bakasu-v3.img
+  sha256 a43d8901d81bd4f4220a2b220bcad1d40171fbac29cb4b308369d4c04b6186ca。
+- vendor_dlkm load 删 trusted_mem.ko（与 tmem_ffa 重复导出）/rust_binder.ko
+  （2 符号无提供者），softdep 删 4 条悬空；sha256
+  7c4151f54bf6a24da25d23ab5f9ead83e1c55e8e67ae0a2c6317ed611325877a。odm_dlkm 不变。
+- flash-mac.sh 预检（文件/SHA256/槽位/解锁/is-userspace/snapshot/分区尺寸+resize），
+  失败非零退出不 reboot；顺序 bootloader 先 boot/vendor_boot 再 fastbootd dlkm。
+  README 顶部 v15 总览（flags=3 前提+校验法），历史节标注勿照执行。
+- 验证：fdtoverlay 合并 stock dtbo PASS、DT diff 恰 31 属性、dlkm fsck+标签、
+  load 闭包模拟（含重复导出建模）0 失败、header 全字段回读、flash 脚本 mock 四场景。
+  log logs/preflight-v15.log，脚本 rembrandt/pack-v13/pack_v15.py。待实机刷。
