@@ -1,0 +1,131 @@
+=== rembrandt v15 pack (only image/package/repo files, no flashing) ===
+evidence: preflight-v15-dt F1/F2 + binding N1-N6 + modules F1-F3 + ramdisk P1-1..P1-4
+summary dt: F1 usb_boost/offload compat underscore vs hyphen alias; F2 25 hyphen twins missing
+summary binding: N1 usb_boost N2 offload N3 vdec/venc generic-only N4 jpgdec0->jpgdec N5 imgsys->imgsys-isp71 N6 thermal-ntc/tsx no driver (DT unchanged, watchlist)
+summary modules: F1 trusted_mem dup-export vs tmem_ffa; F2 rust_binder 2 unresolved; F3 vendor softdep 4 dangling
+summary ramdisk: P1-1 vendor ramdisk table all-zero; P1-2 no AVB + boot unpadded/old footer + flags=3 unchecked; P1-3 flash-mac.sh no precheck/resize, failures masked, order vs README; P1-4 README stale/contradictory
+inputs v14 vendor_boot / boot v2 / vendor_dlkm(v10) / odm_dlkm(v10) sha256 all match SHA256SUMS
+--- 1. base DTB compat twins + 25 hyphen twins (pure add, old names retained) ---
+compat /soc/usb_boost_manager ['mediatek,usb_boost'] -> ['mediatek,mt6895-usb-boost', 'mediatek,usb-boost', 'mediatek,usb_boost']
+compat /mt_soc_offload_common ['mediatek,mt_soc_offload_common'] -> ['mediatek,mt-soc-offload-common', 'mediatek,mt_soc_offload_common']
+compat /soc/vdec@16000000 ['mediatek,mt6895-vcodec-dec'] -> ['mediatek,vcodec-dec', 'mediatek,mt6895-vcodec-dec']
+compat /soc/venc@17020000 ['mediatek,mt6895-vcodec-enc'] -> ['mediatek,vcodec-enc', 'mediatek,mt6895-vcodec-enc']
+compat /soc/jpgdec0@17040000 ['mediatek,jpgdec0'] -> ['mediatek,jpgdec', 'mediatek,jpgdec0']
+compat /soc/imgsys_fw@15000000 ['mediatek,imgsys'] -> ['mediatek,imgsys-isp71', 'mediatek,imgsys']
+hyphen twins added 25 (spmi_pmif_mpu 1, emimpu 1, gpueb 10, mmlsys_config 7, protected-memory-allocator 4, pd_adapter 2), values raw-copied, underscore retained
+thermal-ntc1-3/tsx: DT unchanged (no io-channels evidence; binding N6), README watchlist only
+DT diff count 31 expected 31
+base-v15.dtb size 336667 sha256 1d3e21337870e869202f023553d20fa3c88296d3625df80f8ce57b7a5fe72339 (v14 base 335273 be4acfcd335c96698e2614ed2ba180068e3a5cfb48de0ff67652248206afd224 )
+RUN dtc -I dtb -O dts -o /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dtb rc 0
+ stderr: e only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dts: Warning (alias_paths): /aliases: aliases property name must include only lowercase and '-'
+RUN fdtoverlay -i /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/base-v15.dtb -o /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/merged-v15.dtb /home/hatch/workspace/rembrandt-linux73/stock/rembrandt-stock.dtb rc 0
+fdtoverlay merged stock dtbo PASS; regulator compatible retained; merged diff == base diff == 31 expected props; nodes 1687
+--- 2. vendor_boot v15 (ramdisk byte-identical, vendor ramdisk table entry written) ---
+v14 header {'magic': b'VNDRBOOT', 'header_version': 4, 'page_size': 4096, 'kernel_addr': 1073741824, 'ramdisk_addr': 1727004672, 'ramdisk_size': 35428949, 'cmdline': b'bootopt=64S3,32N2,64N2', 'tags_addr': 1204289536, 'name': b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', 'header_size': 2128, 'dtb_size': 335337, 'dtb_addr': 1204289536, 'table_size': 108, 'table_entry_num': 1, 'table_entry_size': 108, 'bootconfig_size': 0}
+ramdisk size 35428949 sha256 a628ef7ef27ba5ee7329f6e48379138dab27d4da07d4f6b16fa75f00bdc8d1ce
+v14 ramdisk table @ 35770368 all-zero confirmed (entry size/type = 0/0)
+v15 header {'magic': b'VNDRBOOT', 'header_version': 4, 'page_size': 4096, 'kernel_addr': 1073741824, 'ramdisk_addr': 1727004672, 'ramdisk_size': 35428949, 'cmdline': b'bootopt=64S3,32N2,64N2', 'tags_addr': 1204289536, 'name': b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', 'header_size': 2128, 'dtb_size': 336731, 'dtb_addr': 1204289536, 'table_size': 108, 'table_entry_num': 1, 'table_entry_size': 108, 'bootconfig_size': 0}
+ramdisk table entry @ 35774464 size 35428949 offset 0 type 1 name b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00' board_id (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+vendor_boot-6.12-v15.img size 67108864 sha256 6b4de292c4e0547118c5b29fe1f108b8f06392308bb5a838aeb8a2069bb6cc73 dtb_off 35434496 dtb_size 336731 table_off 35774464 bootconfig_off 35778560 ramdisk byte-identical to v14 PASS
+--- 3. boot v3 (zero-pad to 67108864, kernel/ramdisk/cmdline unchanged) ---
+boot v2 header {'magic': b'ANDROID!', 'kernel_size': 17603209, 'ramdisk_size': 1380215, 'os_version': 402653184, 'header_size': 1584, 'reserved': (0, 0, 0, 0), 'header_version': 4, 'cmdline': b'androidboot.selinux=permissive clk_ignore_unused pd_ignore_unused', 'signature_size': 0} size 18989056
+boot-6.12-bakasu-v3.img size 67108864 sha256 a43d8901d81bd4f4220a2b220bcad1d40171fbac29cb4b308369d4c04b6186ca prefix == v2 byte-identical, tail zero (old AVB footer overwritten) PASS
+--- 4. vendor_dlkm repack (v10 label/perm/build.prop rules, load/softdep cleanup) ---
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs --extract=/tmp/v15-vendor_dlkm-root /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm-v14.img rc 0
+vendor_dlkm ko 530 modules.load lines 319 softdep lines 16
+modules.load 319->317 (removed trusted_mem.ko dup-export, rust_binder.ko 2 unresolved syms); modules.softdep removed 4 dangling: ['softdep clkbuf pre: mt6397', 'softdep clkbuf pre: mt6687-core', 'softdep mali_kbase_mt6895_a16w pre: memory_group_manager', 'softdep mtk_afe_external post: mediatek-drm']
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/mkfs.erofs -zlz4 -U 11111111-2222-3333-4444-555555555555 -L vendor_dlkm --all-root -T 0 --file-contexts=/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm-file_contexts --mount-point=/vendor_dlkm /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm.img /tmp/v15-vendor_dlkm-root rc 0
+ stdout: odules/usbnet.ko ...
+[KProcessing lib/modules/usbserial.ko ...
+[KProcessing lib/modules/v4l2-flash-led-class.ko ...
+[KProcessing lib/modules/vcan.ko ...
+[KProcessing lib/modules/vcp.ko ...
+[KProcessing lib/modules/vcp_status.ko ...
+[KProcessing lib/modules/vcpu_stall_detector.ko ...
+[KProcessing lib/modules/vdec-fmt.ko ...
+[KProcessing lib/modules/videogo.ko ...
+[KProcessing lib/modules/vip_engine.ko ...
+[KProcessing lib/modules/virtio_balloon.ko ...
+[KProcessing lib/modules/virtio_blk.ko ...
+[KProcessing lib/modules/virtio_console.ko ...
+[KProcessing lib/modules/virtio_pci.ko ...
+[KProcessing lib/modules/virtio_pci_legacy_dev.ko ...
+[KProcessing lib/modules/virtio_pci_modern_dev.ko ...
+[KProcessing lib/modules/vmw_vsock_virtio_transport.ko ...
+[KProcessing lib/modules/widevine_driver.ko ...
+[KProcessing lib/modules/wl2868c-regulator.ko ...
+[KProcessing lib/modules/wlan_drv_gen4m_6895.ko ...
+[KProcessing lib/modules/wmt_chrdev_wifi_connac2.ko ...
+[KProcessing lib/modules/wwan.ko ...
+[KProcessing lib/modules/xhci-mtk-hcd-v2.ko ...
+[KProcessing lib/modules/xhci-pci-renesas.ko ...
+[KProcessing lib/modules/xiaomi_touch.ko ...
+[KProcessing lib/modules/zram.ko ...
+[KProcessing lib/modules/zsmalloc.ko ...
+[KBuild completed.
+------
+Filesystem UUID: 11111111-2222-3333-4444-555555555555
+Filesystem total blocks: 11705 (of 4096-byte blocks)
+Filesystem total inodes: 539
+Filesystem total metadata blocks: 28
+Filesystem total deduplicated bytes (of source files): 0
+vendor_dlkm.img new size 47943680 sha256 7c4151f54bf6a24da25d23ab5f9ead83e1c55e8e67ae0a2c6317ed611325877a (old 47943680 dbbaab2dd97e863b81266c1e3cc5c3b5e4e5462917989dac76b380f3da6c06b1 )
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm.img rc 0
+fsck.erofs vendor_dlkm rc=0 PASS
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs --extract=/tmp/v15-verify-vendor_dlkm /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm.img rc 0
+ label / selinux u:object_r:vendor_file:s0
+ label /etc selinux u:object_r:vendor_configs_file:s0
+ label /etc/build.prop selinux u:object_r:vendor_configs_file:s0
+ label /lib/modules selinux u:object_r:vendor_file:s0
+ label /lib/modules/modules.load selinux u:object_r:vendor_file:s0
+ label /lib/modules/modules.softdep selinux u:object_r:vendor_file:s0
+ label /lib/modules/tmem_ffa.ko selinux u:object_r:vendor_file:s0
+vendor_dlkm verify: ko bytes identical, only load/softdep changed, perms 755/644, build.prop stock sha, labels vendor_file/vendor_configs_file PASS
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/odm_dlkm.img rc 0
+odm_dlkm.img unchanged size 1515520 sha256 9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4 fsck rc=0 PASS
+--- 5. load closure simulation ramdisk -> vendor_dlkm -> odm_dlkm ---
+bakasu kernel exports 10429
+RUN lz4 -d -f /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/ramdisk-v15.lz4 /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/ramdisk-v15.cpio rc 0
+ stderr: /home/hatch/workspac : decoded 76848520 bytes
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs --extract=/tmp/v15-odm_dlkm-root /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/odm_dlkm.img rc 0
+pre-fix simulation failures (modeling proof): [('dup-export', 'vendor_dlkm', 'trusted_mem.ko', ['get_pre_alloc_page_num', 'get_ssmr_dev', 'is_pkvm_enabled', 'ssmr_offline', 'ssmr_online', 'trusted_mem_api_alloc', 'trusted_mem_api_alloc_zero', 'trusted_mem_api_get_page_replace', 'trusted_mem_api_get_region_info', 'trusted_mem_api_query_pa', 'trusted_mem_api_unref', 'trusted_mem_disable_high_freq', 'trusted_mem_enable_high_freq', 'trusted_mem_ffa_query_pa', 'trusted_mem_is_ffa_enabled', 'trusted_mem_is_page_v2_enabled', 'trusted_mem_page_based_alloc', 'trusted_mem_page_based_free']), ('softdep-missing', 'vendor_dlkm', 'mali_kbase_mt6895_a16w.ko', 'memory_group_manager'), ('undef', 'vendor_dlkm', 'rust_binder.ko', ['_RNvXs4_NtCsdfZWD8DztAw_6kernel3strNtB5_4CStrNtNtCs3o2tGsuHyou_4core3fmt7Display3fmt', '_RNvXsj_NtCsdfZWD8DztAw_6kernel3strNtB5_7CStringINtNtCs3o2tGsuHyou_4core7convert7TryFromRNtB5_4CStrE8try_from'])] counts [('ramdisk', 198, 198), ('vendor_dlkm', 319, 315), ('odm_dlkm', 26, 0)]
+v15 simulation failures: [] per-partition (name, load lines, newly loaded) [('ramdisk', 198, 198), ('vendor_dlkm', 317, 315), ('odm_dlkm', 26, 0)] total loaded 513 weak-undef-missing(allowed) 0
+load closure simulation 0 failures incl. duplicate-export modeling PASS
+--- 6. flash-mac.sh ---
+RUN bash -n /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/flash-mac.sh rc 0
+flash-mac.sh bash -n PASS, lines 110
+mock success-from-adb-small-partitions: rc=0 flashes=['boot_a', 'vendor_boot_a', 'vendor_dlkm_a', 'odm_dlkm_a']
+mock success: resize before flash, order boot/vendor_boot/dlkm, final reboot PASS
+mock snapshot-merging: rc=1 flashes=[]
+mock snapshot!=none: nonzero exit, zero flashes, no reboot PASS
+mock vendor_boot-flash-fails: rc=1 flashes=['boot_a', 'vendor_boot_a', 'vendor_boot_a', 'vendor_boot_a']
+mock flash failure: 3 retries, nonzero exit, dlkm untouched, no reboot PASS
+mock bad-sha256: rc=1 flashes=[]
+mock SHA mismatch: nonzero exit before touching device PASS
+--- 7. README ---
+README v15 overview written, history banner + dtbo revocation + sha contradiction fixed, total lines 270
+--- 8. package update ---
+SHA256SUMS:
+a43d8901d81bd4f4220a2b220bcad1d40171fbac29cb4b308369d4c04b6186ca  boot-6.12-bakasu-v3.img
+6b4de292c4e0547118c5b29fe1f108b8f06392308bb5a838aeb8a2069bb6cc73  vendor_boot-6.12-v15.img
+7c4151f54bf6a24da25d23ab5f9ead83e1c55e8e67ae0a2c6317ed611325877a  vendor_dlkm.img
+9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4  odm_dlkm.img
+RUN sha256sum -c SHA256SUMS rc 0
+ stdout: boot-6.12-bakasu-v3.img: OK
+vendor_boot-6.12-v15.img: OK
+vendor_dlkm.img: OK
+odm_dlkm.img: OK
+package files exactly v15 set: ['README-首刷.md', 'SHA256SUMS', 'boot-6.12-bakasu-v3.img', 'flash-mac.sh', 'odm_dlkm.img', 'vendor_boot-6.12-v15.img', 'vendor_dlkm.img']
+RUN bash -n /home/hatch/workspace/your_files/rembrandt-612-first-flash/flash-mac.sh rc 0
+zip /home/hatch/workspace/your_files/rembrandt-612-first-flash.zip size 82171643 sha256 fefa5ce54c0d6cb7575eb74a664f52b45ff097677f44ea5db0e72319d4c37626 contents byte-identical to package PASS
+ALL CHECKS PASS (no flashing)
+RESULT {'boot3': 'a43d8901d81bd4f4220a2b220bcad1d40171fbac29cb4b308369d4c04b6186ca', 'vb15': '6b4de292c4e0547118c5b29fe1f108b8f06392308bb5a838aeb8a2069bb6cc73', 'vd': '7c4151f54bf6a24da25d23ab5f9ead83e1c55e8e67ae0a2c6317ed611325877a', 'odm': '9fc9bc6ab7a1aa5fa2ca7584d99af8f5f0e0a09abdbd3e02bb03c6bd37bdffe4', 'zip': 'fefa5ce54c0d6cb7575eb74a664f52b45ff097677f44ea5db0e72319d4c37626'}
