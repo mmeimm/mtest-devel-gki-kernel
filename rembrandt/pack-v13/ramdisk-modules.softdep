@@ -1,0 +1,7 @@
+# Soft dependencies extracted from modules themselves.
+softdep clkbuf pre: mt6685-core
+softdep mtk_dvfsrc post: mtk-dvfsrc-regulator
+softdep mtk_dvfsrc post: mtk-dvfsrc-devfreq
+softdep mtk_dvfsrc post: mtk-emi
+softdep slbc_mt6895 pre: tinysys-scmi
+softdep mt6895_dcm pre: mtk_dcm
