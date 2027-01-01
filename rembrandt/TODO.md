@@ -180,3 +180,30 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
   5.10 树内无同名文件（疑小米私有/改名，待查 stock 符号）。
   功能缺口：mi_disp 特性（DC/GIR/SPR/WP/doze 亮度/ESD/round
   corner）、fts AOD LP 事件无 MTK 等价，实机验证。仍不可刷机。
+
+## run #33-#36 结果（2027-01-01，板级 port 第四批 v7 最后一批真缺失）
+- mtk_mm_heap 从 5.10 port 成功（源码仓内 rembrandt/port-batch4/，
+  注入 drivers/dma-buf/heaps/，6.12 树已有 page_pool/deferred-free/
+  mtk_heap 头文件）。run 53069797752（rembrandt/user）completed success：
+  https://github.com/mmeimm/mtest-devel-gki-kernel/actions/runs/53069797752
+  `INFO: Build completed successfully, 5198 total actions`，
+  `allowlist appended batch4: 1`，`collected ko_count=543`（542+1），
+  vermagic 全量
+  `543 6.12.92-android16-6-g7cc745542612-4k SMP preempt mod_unload modversions aarch64`。
+  原始 log logs/run33/…run36/。
+- mtk-mmc-autok 不单独 port：5.10 版依赖已删的寄存器宏/struct 字段
+  （run #35 大量 undeclared），且 6.12 mtk-mmc.c 已内含 tuning
+  （autok_simple_score64 等），无 autok_* 外部调用，功能已合并进
+  mtk-mmc.ko。stock-only 按名仍列它，属等价合并。
+- gpu_plaid / mi-memory 跳过：5.10 树无源码，小米私有。stock .ko
+  符号/字符串确认：gpu_plaid 是游戏监测 misc/sysfs 接口
+  （compatible xiaomi-gpu-plaid，game_data/game_parameters，
+  内置腾讯/米哈游包名），mi-memory 是 UFS/DDR 信息接口
+  （depends ufs-mediatek-mod，get_ufs_xiaomi）。均非开机必需，
+  缺失只影响小米游戏/存储信息特性，不硬造 stub。
+- stock-only 按名剩 9：gpu_plaid、mi-memory、mtk-mmc-autok
+  （已合并）+ fan53870/wl2868c 改名件 + mediatek-drm/
+  mtk-swpm-perf-arm-pmu/xhci-mtk-hcd 等价改名 + regmap-spmi
+  （核心侧待打包核对）。39 个板级驱动至此全部有着落。
+- 下一步：cust.dtsi 重建、打包 repack/AVB、KMI 全量、
+  HyperOS 4 HAL/SELinux 对照。仍不可刷机，未动手机。
