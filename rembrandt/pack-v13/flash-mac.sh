@@ -1,5 +1,5 @@
 #!/bin/bash
-# rembrandt 6.12 v13+bootv2 一键刷机（Mac）：先 bootloader 后 fastbootd
+# rembrandt 6.12 v14+bootv2 一键刷机（Mac）：先 bootloader 后 fastbootd
 set -u
 cd "$(dirname "$0")"
 FB=$(command -v fastboot || echo ../platform-tools/fastboot)
@@ -13,7 +13,7 @@ sleep 3
 "$ADB" kill-server 2>/dev/null
 "$FB" wait-for-device
 for i in 1 2 3; do "$FB" flash boot_a boot-6.12-bakasu-v2.img && break; echo "重试 $i"; sleep 2; done
-for i in 1 2 3; do "$FB" flash vendor_boot_a vendor_boot-6.12-v13.img && break; echo "重试 $i"; sleep 2; done
+for i in 1 2 3; do "$FB" flash vendor_boot_a vendor_boot-6.12-v14.img && break; echo "重试 $i"; sleep 2; done
 echo "== fastbootd 刷 dlkm =="
 "$FB" reboot fastboot
 "$FB" wait-for-device
