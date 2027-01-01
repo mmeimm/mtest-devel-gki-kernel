@@ -254,3 +254,6 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
 - v12：纯加 30 属性 supply/interrupt-names 双胞胎，删 3 条悬空 softdep。vendor_boot v12 27f630bb…c398。
 - v13：外部 AI 五条+四条盲区核完均不成立，v13=v12 逐字节相同改名防刷错。待实机刷抓 pstore（等看门狗自动重启，勿长按电源）。
 - 本地材料推仓 rembrandt/pack-v13/：pack.py/repack2.py/pack_v9-v12.py/fdt.py、ramdisk-modules.load(.recovery) 198 行、vendor_dlkm-modules.load 319 行、dt-diff-stock-to-v12.patch、preflight-v9-v13-summary.log、README-first-flash.md、flash-mac.sh。
+
+## v14
+- mt6375 chg interrupts hex-rewrite fix <0x00 0x01 0x08 0x0b 0x17 0x1f 0x12 0x13 0x1b 0x2b 0x70>, same-class DT scan only this node. vendor_boot-6.12-v14.img sha256 8dd607b9f23b9eecc6f38e8101080973bde9f3cd0e7961b9d5770ce47ade9bf2. Pending device flash + pstore.
