@@ -213,5 +213,44 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
 - DT 审计：panel/fts/sc8551/bq28z610/pd_cp/simtray/et7480 对上；camera imx582/596/gc02m1 + goodix 指纹 6.12 无驱动；tfa9874/NFC 启用未证实。
 - 打包产出 out/：boot-lz4.img（官方 android16-6.12-2026-09_r16 ci 16901051）、system_dlkm.erofs.img、vendor_boot-6.12.img（64MiB，ramdisk 200 .ko）、vendor_dlkm.img（407 文件/load 169）、odm_dlkm.img（26）、vbmeta-flags3.img。sha256 见 out/SHA256SUMS，说明 out/README-packaging.md，log logs/packaging.log。
 - KMI verify-kmi-abi.py 8/8 PASS（本地等价布局，门1平凡 PASS）；regmap-spmi 核心内置 =y。
-- 缺口/刷前必须解决：rembrandt 无 system_dlkm 分区（vendor_dlkm/odm_dlkm 是 super 逻辑分区），system_dlkm 镜像无处刷，需改 super 新建逻辑分区或 single-boot 并入 vendor 侧；需实测 lpdump/by-name。stock vendor_boot 是 Android12 代（V816.0.12.0.UMMCNXM），需当前 HyperOS4 的 boot/vendor_boot/vbmeta/vbmeta_system/vbmeta_vendor/odm_dlkm 原镜像对照。
+- 缺口/刷前必须解决：rembrandt 无 system_dlkm 分区（vendor_dlkm/odm_dlkm 是 super 逻辑分区），system_dlkm 镜像无处刷，需改 super 新建逻辑分区或 single-boot 并入 vendor 侧；需实测 lpdump/by-name。stock vendor_boot 为 Tian 2027-01-01 确认的现版本 dd 提取（prop.default 仍显示 V816.0.12.0.UMMCNXM，系官改包沿用旧 prop，不作版本判据）；仍需 boot/vbmeta/vbmeta_system/vbmeta_vendor/odm_dlkm 原镜像对照。
 - HyperOS4 审计 notes/hyperos4-compat-audit.md（含 ProjectRembrandt 补充）：高风险 SELinux/camera/display mi_disp/充电 PD stub（快充状态机不启动）；指纹 UDFPS HBM 依赖 mi_disp。仍不可刷机，未动手机，刷前等 Tian 确认。
+- boot_a 实测（2027-01-01 Tian 上传）：5.10.237-android12-9 + SukiSU/SUSFS
+  v2.4.0 内置，header v4/os12/gzip kernel/generic ramdisk 在 boot 内，
+  single-boot 无 init_boot。打包须重打 boot 带 generic ramdisk（官方
+  init_boot ramdisk 优先）、kernel gzip 重压；system_dlkm 解法首选并入
+  vendor_dlkm 二阶段。明细 out/README-packaging.md、logs/boot-a-analysis.log。
+  仍缺分区列表/vbmeta*/odm_dlkm 原镜像。未刷机。
+- repack2（2027-01-01）：boot-6.12.img 产出（官方 6.12 kernel gzip 重压 +
+  现机 generic ramdisk 兜底，官方 init_boot 不在 kernel CI 404；18.8MB/64MiB，
+  header v4/os12/cmdline 空，sha256 12c46015…）；boot-lz4.img 作废勿刷。
+  111 签名模块并入 vendor_dlkm（518 文件/load 280，原序保留、depmod 无
+  warning、未解析 0，47.3MB sha256 943d90a6…），system_dlkm.erofs 不再刷。
+  KMI 门4/5 复跑 0/0；门7=197 为签名模块合并的预期记账。分区表已核：
+  无 system_dlkm/init_boot，boot/vendor_boot 各 64MiB 容量够，super 8.5GiB。
+  仍缺 lpdump/mapper 清单（逻辑分区尺寸）、vbmeta*/odm_dlkm 原镜像。
+  明细 out/README-packaging.md repack2 节，log logs/repack2.log。未刷机。
+- 首刷方案（2027-01-01，基于 Tian lpdump）：super 尾部空闲约
+  1.86GiB，vendor_dlkm_a 建议扩 19.46MB->64MiB、odm_dlkm_a
+  340KiB->4MiB，fastbootd resize-logical-partition，空间足够。
+  virtual AB 当前槽 a，b 槽逻辑分区为空不能切槽回滚；回滚靠
+  备份镜像刷回+shrink（19460096/348160）。permissive 变体 boot
+  尚未产出（刷前准备项）。仍缺 vbmeta/vbmeta_system/
+  vbmeta_vendor/odm_dlkm 原镜像核 chain/rollback/模块清单，
+  拿到前不刷。明细 out/README-packaging.md 首刷方案节，
+  log logs/first-flash-plan.log。未刷机。
+- vbmeta/原镜像核对定稿（2027-01-01）：vbmeta_a 本身 flags=3、rollback=0，
+  chain boot/vbmeta_system/vbmeta_vendor，vbmeta 三件套全部不刷
+  （vbmeta-flags3.img 作废勿刷）。stock odm_dlkm 0 个 .ko（只有 etc），
+  stock vendor_dlkm 223 .ko 含 connectivity 全套、我们已覆盖。
+  首刷清单定稿见 out/README-packaging.md，log logs/vbmeta-check.log。
+  还差 vendor_boot_a/dtbo_a 备份 + Tian 首刷确认。未刷机。
+
+## v8-v13 本地打包/DT 修改（2027-01-01/02，此前只在本地，现推仓）
+- v8：CI run 53138938769 成功，ged 接受 GE_ALLOC 18/22、bq28z610 注册 battery 节点，543 ko；静态再扫无新卡点。
+- v9：DT 十六进制误写错值改回、mmqos supply、连字符双胞胎、删一阶段关时钟模块（modules.load 200->198）、mt6368-regulator 前移。vendor_boot v9 sha256 7d756029…f60。
+- v10：compatible 名字对不上 4 处修复；dlkm SELinux 标签/权限/build.prop/depmod 重生成。vendor_boot v10 d1fe333d…f1ba0。
+- v11：音频 compatible 下划线改连字符 2 处；dsi_te 空格/slbc enable 定案保留。vendor_boot v11 ff1b3b12…8ebbe。
+- v12：纯加 30 属性 supply/interrupt-names 双胞胎，删 3 条悬空 softdep。vendor_boot v12 27f630bb…c398。
+- v13：外部 AI 五条+四条盲区核完均不成立，v13=v12 逐字节相同改名防刷错。待实机刷抓 pstore（等看门狗自动重启，勿长按电源）。
+- 本地材料推仓 rembrandt/pack-v13/：pack.py/repack2.py/pack_v9-v12.py/fdt.py、ramdisk-modules.load(.recovery) 198 行、vendor_dlkm-modules.load 319 行、dt-diff-stock-to-v12.patch、preflight-v9-v13-summary.log、README-first-flash.md、flash-mac.sh。
