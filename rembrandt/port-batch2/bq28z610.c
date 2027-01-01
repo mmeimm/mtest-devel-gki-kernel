@@ -1865,6 +1865,35 @@ static enum power_supply_property fg_props[] = {
 
 #define SHUTDOWN_DELAY_VOL	3300
 #define SHUTDOWN_VOL	3400
+
+/* Status for the "battery" psy registered in fg_init_psy.
+ * ibat sign convention in this driver: <0 charging, >0 discharging
+ * (see bq_battery_soc_smooth_tracking_new). Never query the
+ * "battery" psy itself here: that is us. */
+static int fg_battery_status(struct bq_fg_chip *bq)
+{
+	struct power_supply *usb_psy;
+	union power_supply_propval pval = {0, };
+	int online = 0;
+
+	if (bq->batt_fc && bq->ui_soc >= 99)
+		return POWER_SUPPLY_STATUS_FULL;
+	if (bq->ibat < -50)
+		return POWER_SUPPLY_STATUS_CHARGING;
+	if (bq->ibat > 50)
+		return POWER_SUPPLY_STATUS_DISCHARGING;
+
+	usb_psy = power_supply_get_by_name("usb");
+	if (usb_psy) {
+		if (!power_supply_get_property(usb_psy,
+				POWER_SUPPLY_PROP_ONLINE, &pval))
+			online = pval.intval;
+		power_supply_put(usb_psy);
+	}
+	return online ? POWER_SUPPLY_STATUS_NOT_CHARGING
+		      : POWER_SUPPLY_STATUS_DISCHARGING;
+}
+
 static int fg_get_property(struct power_supply *psy, enum power_supply_property psp, union power_supply_propval *val)
 {
 	struct bq_fg_chip *bq = power_supply_get_drvdata(psy);
@@ -1942,6 +1971,16 @@ static int fg_get_property(struct power_supply *psy, enum power_supply_property 
 				fg_err("%s power_supply_changed\n", bq->log_tag);
 			}
 		}
+		/* Safety clamp: never report 0% (BatteryService shutdown)
+		 * while the pack is clearly alive, e.g. rsoc=0 glitch or
+		 * shutdown_delay disabled / battery psy missing above.
+		 * cell_voltage[2] is 2*max(cell) in mV; a real empty 2S
+		 * pack reads well under SHUTDOWN_VOL here and still
+		 * reports 0. I2C-failure defaults (4000mV/cell) hold 1%. */
+		if (val->intval <= 0 && bq->cell_voltage[2] >= SHUTDOWN_VOL)
+			val->intval = 1;
+		if (val->intval > 100)
+			val->intval = 100;
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		if (bq->fake_tbat) {
@@ -1949,6 +1988,38 @@ static int fg_get_property(struct power_supply *psy, enum power_supply_property 
 			break;
 		}
 		val->intval = bq->tbat;
+		break;
+	case POWER_SUPPLY_PROP_STATUS:
+		val->intval = fg_battery_status(bq);
+		break;
+	case POWER_SUPPLY_PROP_HEALTH:
+		if (bq->tbat <= -100)
+			val->intval = POWER_SUPPLY_HEALTH_COLD;
+		else if (bq->tbat <= 150)
+			val->intval = POWER_SUPPLY_HEALTH_COOL;
+		else if (bq->tbat <= 480)
+			val->intval = POWER_SUPPLY_HEALTH_GOOD;
+		else if (bq->tbat <= 520)
+			val->intval = POWER_SUPPLY_HEALTH_WARM;
+		else if (bq->tbat < 600)
+			val->intval = POWER_SUPPLY_HEALTH_HOT;
+		else
+			val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
+		break;
+	case POWER_SUPPLY_PROP_PRESENT:
+		val->intval = 1;
+		break;
+	case POWER_SUPPLY_PROP_CAPACITY_LEVEL:
+		if (bq->ui_soc >= 100)
+			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
+		else if (bq->ui_soc >= 80)
+			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_HIGH;
+		else if (bq->ui_soc >= 20)
+			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_NORMAL;
+		else if (bq->ui_soc > 0)
+			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_LOW;
+		else
+			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_CRITICAL;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
 		if (bq->device_name == BQ_FG_BQ27Z561 || bq->device_name == BQ_FG_NFG1000A || bq->device_name == BQ_FG_NFG1000B)
@@ -2027,9 +2098,28 @@ static int fg_prop_is_writeable(struct power_supply *psy, enum power_supply_prop
 	return ret;
 }
 
+static enum power_supply_property battery_props[] = {
+	POWER_SUPPLY_PROP_STATUS,
+	POWER_SUPPLY_PROP_HEALTH,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_TECHNOLOGY,
+	POWER_SUPPLY_PROP_CYCLE_COUNT,
+	POWER_SUPPLY_PROP_CAPACITY,
+	POWER_SUPPLY_PROP_CAPACITY_LEVEL,
+	POWER_SUPPLY_PROP_CURRENT_NOW,
+	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_CHARGE_FULL,
+	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
+	POWER_SUPPLY_PROP_CHARGE_COUNTER,
+	POWER_SUPPLY_PROP_TEMP,
+	POWER_SUPPLY_PROP_MODEL_NAME,
+};
+
 static int fg_init_psy(struct bq_fg_chip *bq)
 {
 	struct power_supply_config fg_psy_cfg = {};
+	struct power_supply_config battery_psy_cfg = {};
+	struct power_supply *existing;
 
 	bq->fg_psy_d.name = "bms";
 	bq->fg_psy_d.type = POWER_SUPPLY_TYPE_BATTERY;
@@ -2048,6 +2138,39 @@ static int fg_init_psy(struct bq_fg_chip *bq)
 		return PTR_ERR(bq->fg_psy);
 	} else
 	    bms_sysfs_create_group(bq->fg_psy);
+
+	/* Android/BatteryService reads the "battery" psy. Stock 5.10
+	 * mtk_battery registered it and forwarded capacity/temp to
+	 * this driver's "bms" psy; the 6.12 tree moved that to
+	 * mtk_battery_manager, which needs a mediatek,battery_manager
+	 * DT node rembrandt does not have (and its capacity is the
+	 * DISABLE_MTKBATTERY-pinned MTK algo value, not the gauge).
+	 * Register "battery" here from the real gauge unless some
+	 * other driver already did. Failure is non-fatal: "bms"
+	 * alone still works for the charger stack. */
+	existing = power_supply_get_by_name("battery");
+	if (existing) {
+		power_supply_put(existing);
+		fg_err("%s battery psy already exists, skip\n", bq->log_tag);
+		return 0;
+	}
+	bq->battery_psy_d.name = "battery";
+	bq->battery_psy_d.type = POWER_SUPPLY_TYPE_BATTERY;
+	bq->battery_psy_d.properties = battery_props;
+	bq->battery_psy_d.num_properties = ARRAY_SIZE(battery_props);
+	bq->battery_psy_d.get_property = fg_get_property;
+	bq->battery_psy_d.set_property = fg_set_property;
+	bq->battery_psy_d.property_is_writeable = fg_prop_is_writeable;
+	battery_psy_cfg.drv_data = bq;
+	bq->battery_psy = devm_power_supply_register(bq->dev,
+			&bq->battery_psy_d, &battery_psy_cfg);
+	if (IS_ERR(bq->battery_psy)) {
+		fg_err("%s failed to register battery psy: %ld\n",
+			bq->log_tag, PTR_ERR(bq->battery_psy));
+		bq->battery_psy = NULL;
+	} else {
+		fg_err("%s registered battery psy from gauge\n", bq->log_tag);
+	}
 
 	return 0;
 }
