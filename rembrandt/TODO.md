@@ -207,3 +207,11 @@ panel-rm69220-vdo-x6871.c:90 `last_aod_level` 无人使用，
   （核心侧待打包核对）。39 个板级驱动至此全部有着落。
 - 下一步：cust.dtsi 重建、打包 repack/AVB、KMI 全量、
   HyperOS 4 HAL/SELinux 对照。仍不可刷机，未动手机。
+
+## 设备树+打包（2027-01-01）
+- cust.dtsi 重建完成（dt-rebuild/cust.dtsi 62617B），重编 dtbo 与 stock 字节级一致（84 fragments/59 targets，旧记 356 为重复计数）；结论 dtbo 保持 stock blob，重建源码作后续改 DT 基础。ProjectRembrandt 无现成 cust/dts，dtbo 是 proprietary blob。
+- DT 审计：panel/fts/sc8551/bq28z610/pd_cp/simtray/et7480 对上；camera imx582/596/gc02m1 + goodix 指纹 6.12 无驱动；tfa9874/NFC 启用未证实。
+- 打包产出 out/：boot-lz4.img（官方 android16-6.12-2026-09_r16 ci 16901051）、system_dlkm.erofs.img、vendor_boot-6.12.img（64MiB，ramdisk 200 .ko）、vendor_dlkm.img（407 文件/load 169）、odm_dlkm.img（26）、vbmeta-flags3.img。sha256 见 out/SHA256SUMS，说明 out/README-packaging.md，log logs/packaging.log。
+- KMI verify-kmi-abi.py 8/8 PASS（本地等价布局，门1平凡 PASS）；regmap-spmi 核心内置 =y。
+- 缺口/刷前必须解决：rembrandt 无 system_dlkm 分区（vendor_dlkm/odm_dlkm 是 super 逻辑分区），system_dlkm 镜像无处刷，需改 super 新建逻辑分区或 single-boot 并入 vendor 侧；需实测 lpdump/by-name。stock vendor_boot 是 Android12 代（V816.0.12.0.UMMCNXM），需当前 HyperOS4 的 boot/vendor_boot/vbmeta/vbmeta_system/vbmeta_vendor/odm_dlkm 原镜像对照。
+- HyperOS4 审计 notes/hyperos4-compat-audit.md（含 ProjectRembrandt 补充）：高风险 SELinux/camera/display mi_disp/充电 PD stub（快充状态机不启动）；指纹 UDFPS HBM 依赖 mi_disp。仍不可刷机，未动手机，刷前等 Tian 确认。
