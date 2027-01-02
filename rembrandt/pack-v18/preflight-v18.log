@@ -1,0 +1,10 @@
+=== v18 new-angle sweep + Qwen (no flashing) ===
+angles: init/rc/fstab/sepolicy/file_contexts; firmware paths/HAL VINTF/apex/bpf/zram/lmkd/thermal; DT power-domains/iommu/panel/charging/USB/audio/sensor/module-params/clock/irq-affinity
+A: ramdisk non-ko 936 entries byte-identical stock; fstab no verify, f2fs opts all supported 6.12, dlkm labels ok, sepolicy types all hit
+B: firmware_class.path=/vendor/firmware, no firmware in package by design; zram lzo/lzo-rle/lz4/zstd, no lz4hc (downgrade only); thermal 35/39 zones driven, mtktsAP/btsmdpa/btsnrpa/tsx no sensor; fts request_firmware no name literal
+C: 322 added DT props, 225 twin same, 3 differ: ccorr-bit 13 vs stock 12, mtk-dre30-support x2 1 vs stock 0
+Qwen round1 84.7 tok/s finish stop: revert ccorr/dre30 to stock; other claims (dtbo fixups/dlkm mount/header) already verified refuted earlier
+FIX v18: fdtput ccorr-bit=12, mtk-dre30-support=0 x2; fdtoverlay stock dtbo ok; vendor_boot diff vs v16 = 3 bytes
+vendor_boot-6.12-v18.img sha256 b46b7b29753d388b9a496d6f2eef2199be8f54de36d540763a231233adba107a
+sha256sum -c all OK; zip 81737077 sha256 68b784a4ee00a732c1f18a36f32987d9769ce8f212e2287f4f710b15499207c5
+ALL CHECKS PASS (no flashing)
