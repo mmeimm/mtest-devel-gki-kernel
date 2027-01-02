@@ -1,0 +1,53 @@
+=== v16 pack (no flashing) ===
+angles: DT compat/radix/phandle/supply/interrupt/clock; modules closure/order; pack offsets/header; AVB; logical partitions; SELinux labels/perms; userspace ABI; script order/half-flash
+inputs v15 sha all match
+DT twins added 79 (G1 42 + G2 29 + scmi optional 8), pure add raw-copy, diff=79
+RUN fdtoverlay -i /home/hatch/workspace/rembrandt-linux73/work-pack/v16-pack/base-v16.dtb -o /home/hatch/workspace/rembrandt-linux73/work-pack/v16-pack/merged-v16.dtb /home/hatch/workspace/rembrandt-linux73/stock/rembrandt-stock.dtb rc 0
+fdtoverlay merged stock dtbo PASS; base-v16 size 338926 sha 889df4d1b811e1056612b41bd2cf4d14311d23d49c4d88d30185f0bd2ed5b876
+old dt table d7b7ab1e0005235b0000002000000020000000010000002000000800000000000005231b00000040000000000000000000000000000000000000000000000000
+dt table fields 0xd7b7ab1e 336731 32 32 1 32 2048 0
+old entry (336667, 64, 0, 0)
+vendor_boot v16 size 67108864 sha 599b1b6415887cfba2a46614a006c88a76eceba4cd9ed66791f9a143b43ee463 dtb_size 338990 table_off 35774464 ramdisk identical True
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs --extract=/tmp/v16-vendor_dlkm-root /home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm.img rc 0
+dropped trusted_mem.ko
+dropped rust_binder.ko
+dropped gt9886.ko
+dropped bt_drv_6858.ko
+modules.dep 530 -> 526
+modules.alias 4014 -> 4010
+modules.softdep 12 -> 12
+modules.load 317 -> 317
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/mkfs.erofs -zlz4 -U 11111111-2222-3333-4444-555555555555 -L vendor_dlkm --all-root -T 0 --file-contexts=/home/hatch/workspace/rembrandt-linux73/work-pack/v15-pack/vendor_dlkm-file_contexts --mount-point=/vendor_dlkm /home/hatch/workspace/rembrandt-linux73/work-pack/v16-pack/vendor_dlkm.img /tmp/v16-vendor_dlkm-root rc 0
+ stdout: dev.ko ...
+[KProcessing lib/modules/vmw_vsock_virtio_transport.ko ...
+[KProcessing lib/modules/widevine_driver.ko ...
+[KProcessing lib/modules/wl2868c-regulator.ko ...
+[KProcessing lib/modules/wlan_drv_gen4m_6895.ko ...
+[KProcessing lib/modules/wmt_chrdev_wifi_connac2.ko ...
+[KProcessing lib/modules/wwan.ko ...
+[KProcessing lib/modules/xhci-mtk-hcd-v2.ko ...
+[KProcessing lib/modules/xhci-pci-renesas.ko ...
+[KProcessing lib/modules/xiaomi_touch.ko ...
+[KProcessing lib/modules/zram.ko ...
+[KProcessing lib/modules/zsmalloc.ko ...
+[KBuild completed.
+------
+Filesystem UUID: 11111111-2222-3333-4444-555555555555
+Filesystem total blocks: 11493 (of 4096-byte blocks)
+Filesystem total inodes: 535
+Filesystem total metadata blocks: 28
+Filesystem total deduplicated bytes (of source files): 0
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs /home/hatch/workspace/rembrandt-linux73/work-pack/v16-pack/vendor_dlkm.img rc 0
+vendor_dlkm v16 zero-padded 67108864 sha 55a9b001f077cd76b9ada72df1b6054eaa527561e48140ddbbf924fa9d25443f
+RUN /home/hatch/workspace/rembrandt-linux73/work-pack/erofs-pkg/usr/bin/fsck.erofs /home/hatch/workspace/rembrandt-linux73/work-pack/v16-pack/odm_dlkm.img rc 0
+odm_dlkm v16 zero-padded 4194304 sha d648a2c0ad700327736e35df39a73ddf5daab117dc8ed0f799bb1e07440019e2
+RUN bash -n /home/hatch/workspace/rembrandt-linux73/work-pack/v16-pack/flash-mac.sh rc 0
+flash-mac.sh v16 bash -n PASS lines 121
+README v16 overview written, history retained from 3997
+RUN bash -c cd /home/hatch/workspace/your_files/rembrandt-612-first-flash && sha256sum -c SHA256SUMS rc 0
+ stdout: boot-6.12-bakasu-v3.img: OK
+vendor_boot-6.12-v16.img: OK
+vendor_dlkm.img: OK
+odm_dlkm.img: OK
+zip 81658101 f3abb35459e4db3dd85653a47f7d416b9a37cf8896d456137ad763d2a43e0cb5
+ALL CHECKS PASS (no flashing)
