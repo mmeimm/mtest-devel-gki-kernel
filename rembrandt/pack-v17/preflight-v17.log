@@ -1,0 +1,15 @@
+=== v17 Qwen review (no flashing) ===
+Qwen qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated via tailscale proxy, reasoning_effort=high accepted, max_tokens 12288/8192/16384
+round1 first-stage 87.6 tok/s finish=length; round2 userspace 83.1 tok/s; round3 modules/pack 80.5 tok/s
+verified refuted: ufs compatible mediatek,mt8183-ufshci == ko alias; spmi mediatek,mt6895-spmi + pmic@4 mt6363 + second_pmic@5 mt6368 present; vcc-supply VEMC mt6363_vemc always-on, vccq VUFS12; va09 devm_regulator_get_optional; clock-names present; no ufsphy node (downstream integrated phy)
+kernel config IKCFG: # CONFIG_MODULE_SIG_FORCE is not set; CONFIG_CMDLINE_EXTEND=y; # CONFIG_CMDLINE_FORCE is not set; CONFIG_BLK_INLINE_ENCRYPTION=y CONFIG_SCSI_UFS_CRYPTO=y CONFIG_FS_ENCRYPTION_INLINE_CRYPT=y; CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"
+builtin 642, ramdisk load 198 builtin∩load [], vendor_dlkm load 317 builtin∩load [], load-not-in-image []
+softdep 11 targets all in vendor_dlkm
+phandles 856 dup {}
+ueventd.rc: subsystem dma_heap dirname /dev/dma_heap; /dev/dma_heap/system 0444 system system; /dev/binder 0666
+REAL: flash-mac.sh serial bound once; bootloader/fastbootd serial may differ -> wait_fastboot getvar with old serial times out (mock reproduced: 等待fastbootd超时)
+FIX v17: bind_serial() + wait loop rebinds to sole device before is-userspace check; mock serial-change scenario PASS, order boot_a vendor_boot_a then vendor_dlkm_a odm_dlkm_a, exit=0
+README stale v15 line fixed; v17 overview added
+images unchanged v16; sha256sum -c all OK
+zip 81736820 sha256 016a40a144534f771b33e03562751fea41faedd05b4e5e5d184cf16cbdaeff32
+ALL CHECKS PASS (no flashing)
